@@ -56,6 +56,7 @@ export interface ScanSummary {
   ledgerPersistence: string;
   memoNote: string;
   durationMs: number;
+  scannedAt: string;
 }
 
 export interface RunScanOptions {
@@ -285,6 +286,7 @@ export async function runScan(options: RunScanOptions): Promise<ScanSummary> {
     ledgerPersistence: options.ledgerPersistence,
     memoNote: options.memoNote,
     durationMs: (options.now ?? Date.now)() - startedMs,
+    scannedAt,
   };
 }
 

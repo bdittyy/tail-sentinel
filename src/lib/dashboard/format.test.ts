@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatAge, formatGt, formatPercent, formatUsd } from "./format.js";
+import { formatAge, formatGt, formatPctChange, formatPercent, formatUsd } from "./format.js";
 
 describe("display formatting", () => {
   it("compacts USD and keeps small prices readable", () => {
@@ -24,5 +24,11 @@ describe("display formatting", () => {
     expect(formatAge(created, now)).toBe("1h");
     expect(formatAge(created, Date.parse("2026-12-02T20:50:00Z"))).toBe("6m");
     expect(formatAge(null, now)).toBe("—");
+  });
+
+  it("formats a signed percentage change", () => {
+    expect(formatPctChange(-50)).toBe("-50.0%");
+    expect(formatPctChange(12.34)).toBe("+12.3%");
+    expect(formatPctChange(null)).toBe("—");
   });
 });

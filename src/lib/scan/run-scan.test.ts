@@ -104,6 +104,9 @@ function memoryLedger() {
     async countCalls() {
       return calls.length;
     },
+    async listCallsAt(scannedAt: string) {
+      return calls.filter((call) => call.scannedAt === scannedAt);
+    },
     close() {},
   };
   return { ledger, rows, calls };

@@ -71,7 +71,9 @@ That reads Turso, keeps the latest 25 calls, adds the newest call of any verdict
 
 Deploy the repo to Vercel Hobby. Add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` as server environment variables, not `NEXT_PUBLIC_` ones. Leave them empty on a preview if you want the demo snapshot.
 
-Pages: `/` the feed, `/call/[id]` the memo and receipts, `/about` how the pipeline works.
+Pages: `/` the feed, `/call/[id]` the memo, receipts, and grade checks, `/track-record` the hit rate, `/about` how the pipeline works.
+
+`npm run grade` checks calls whose 1 hour, 6 hours, or 24 hours have passed and stores the new pool response. In GitHub Actions it runs after each scan. Missing Turso settings fail that job. `npm run telegram:set-webhook` points the bot at `https://<VERCEL_URL>/api/telegram`.
 
 ## Schedule
 

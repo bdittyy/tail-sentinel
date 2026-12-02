@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { OhlcvChart } from "../../../components/chart";
 import { Attribution, VerdictBadge } from "../../../components/chrome";
 import { ReceiptsDrawer } from "../../../components/receipts";
-import { formatAge, formatGt, formatPercent, formatScore, formatUsd, formatWhen } from "../../../lib/dashboard/format";
+import { formatAge, formatGt, formatPctChange, formatPercent, formatScore, formatUsd, formatWhen } from "../../../lib/dashboard/format";
 import { loadBoard } from "../../../lib/dashboard/load";
 import {
   evidenceFor,
@@ -139,6 +139,39 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
               Holder data is in beta. Shares include pool and exchange wallets. GT score {formatGt(score)}.
             </p>
           </div>
+        )}
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Grades</h2>
+        {board.grades.filter((grade) => grade.callId === call.id).length === 0 ? (
+          <p className="mt-2 text-sm text-slate-400">Not graded yet. Checks are due at 1 hour, 6 hours, and 24 hours.</p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {board.grades
+              .filter((grade) => grade.callId === call.id)
+              .map((grade) => {
+                const evidence = grade.evidenceId ? board.evidenceById.get(grade.evidenceId) : undefined;
+                return (
+                  <li key={grade.horizon} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3 text-sm">
+                    <p className="font-medium">
+                      {grade.horizon} · {grade.outcome}
+                    </p>
+                    <p className="mt-1 text-slate-300">
+                      Price {formatPctChange(grade.pctChangePrice)} · liquidity {formatPctChange(grade.pctChangeLiquidity)}
+                    </p>
+                    <p className="mt-1 font-mono text-xs text-slate-500">
+                      Raw price {grade.priceUsd ?? "—"} · raw liquidity {grade.reserveInUsd ?? "—"} · {formatWhen(grade.gradedAt)}
+                    </p>
+                    {evidence ? (
+                      <p className="mt-1 font-mono text-xs text-slate-500">
+                        {evidence.endpoint} · {evidence.fetchedAt}
+                      </p>
+                    ) : null}
+                  </li>
+                );
+              })}
+          </ul>
         )}
       </section>
 

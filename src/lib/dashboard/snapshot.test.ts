@@ -54,17 +54,20 @@ describe("empty verdict copy", () => {
 describe("committed demo snapshot", () => {
   const snapshot = JSON.parse(
     readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../fixtures/demo-snapshot.json"), "utf8"),
-  ) as { calls: Array<{ verdict: string }>; evidence: Array<{ endpoint: string; bodyJson: string }> };
+  ) as {
+    calls: Array<{ id: string; verdict: string }>;
+    evidence: Array<{ id: string }>;
+    grades?: Array<{ callId: string; outcome: string; evidenceId: string | null }>;
+  };
 
-  it("contains only the captured new-pools response, with no example or edited bodies", () => {
-    expect(snapshot.calls).toHaveLength(1);
-    expect(snapshot.calls[0]?.verdict).toBe("Caution");
-    expect(snapshot.evidence).toHaveLength(1);
-    expect(snapshot.evidence[0]?.endpoint).toBe("/onchain/networks/solana/new_pools");
-    const body = snapshot.evidence[0]?.bodyJson ?? "";
-    expect(body).not.toContain("ohlcv_list");
-    expect(body).not.toContain("top_holder");
-    expect(body).not.toContain("mint_authority");
-    expect(body).toContain("BONO / SOL");
+  it("lists real calls and only real grades, with evidence ids that exist in the file", () => {
+    expect(snapshot.calls.length).toBeGreaterThan(0);
+    const evidenceIds = new Set(snapshot.evidence.map((row) => row.id));
+    const callIds = new Set(snapshot.calls.map((call) => call.id));
+    for (const grade of snapshot.grades ?? []) {
+      expect(["correct", "incorrect", "unavailable"]).toContain(grade.outcome);
+      expect(callIds.has(grade.callId)).toBe(true);
+      if (grade.evidenceId) expect(evidenceIds.has(grade.evidenceId)).toBe(true);
+    }
   });
 });

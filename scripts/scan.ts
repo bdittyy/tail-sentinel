@@ -6,6 +6,8 @@ import { openLedger } from "../src/lib/ledger/ledger.js";
 import type { NarratorInput } from "../src/lib/scan/memo.js";
 import { formatSummary, runScan } from "../src/lib/scan/run-scan.js";
 import type { MemoDraft } from "../src/lib/scan/verify.js";
+import { formatCallPush } from "../src/lib/telegram/format.js";
+import { sendTelegramMessage } from "../src/lib/telegram/send.js";
 
 /**
  * One scan cycle. Safe to run with no secrets: that uses the public keyless
@@ -43,6 +45,7 @@ async function main(): Promise<void> {
       writeMemo: config.geminiApiKey ? (input) => writeOrTemplate(config.geminiApiKey as string, config.geminiModel, input) : undefined,
     });
     console.log(formatSummary(summary));
+    await pushNewCalls(ledger, summary.scannedAt);
   } finally {
     ledger.close();
   }
@@ -59,6 +62,21 @@ async function writeOrTemplate(apiKey: string, model: string, input: NarratorInp
     }
     console.error(`Gemini memo failed, using the template. ${message}`);
     throw err;
+  }
+}
+
+async function pushNewCalls(ledger: Awaited<ReturnType<typeof openLedger>>, scannedAt: string): Promise<void> {
+  const channel = process.env.TELEGRAM_CHANNEL_ID?.trim();
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  if (!channel || !token) return;
+  const calls = await ledger.listCallsAt(scannedAt);
+  for (const call of calls) {
+    try {
+      await sendTelegramMessage(token, channel, formatCallPush(call));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Telegram push failed";
+      console.error(message.split(token).join("[redacted]"));
+    }
   }
 }
 

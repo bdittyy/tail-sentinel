@@ -58,6 +58,8 @@ jobs:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
         run: |
           node --input-type=module <<'NODE'
           const names = [
@@ -66,6 +68,8 @@ jobs:
             "TURSO_DATABASE_URL",
             "TURSO_AUTH_TOKEN",
             "GEMINI_API_KEY",
+            "TELEGRAM_BOT_TOKEN",
+            "TELEGRAM_CHANNEL_ID",
           ];
           for (const name of names) {
             const value = process.env[name];
@@ -83,9 +87,23 @@ jobs:
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: gemini-3.5-flash-lite
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
           SCAN_MAX_CANDIDATES: ${{ github.event.inputs.max_candidates || vars.SCAN_MAX_CANDIDATES }}
           COINGECKO_MIN_INTERVAL_MS: ${{ vars.COINGECKO_MIN_INTERVAL_MS }}
           COINGECKO_CACHE_TTL_MS: ${{ vars.COINGECKO_CACHE_TTL_MS }}
           COINGECKO_MAX_RETRIES: ${{ vars.COINGECKO_MAX_RETRIES }}
           SOLANA_NETWORK: ${{ vars.SOLANA_NETWORK }}
         run: npm run scan
+
+      - name: Grade due calls
+        env:
+          COINGECKO_PRO_API_KEY: ${{ secrets.COINGECKO_PRO_API_KEY }}
+          COINGECKO_DEMO_API_KEY: ${{ secrets.COINGECKO_DEMO_API_KEY }}
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          COINGECKO_MIN_INTERVAL_MS: ${{ vars.COINGECKO_MIN_INTERVAL_MS }}
+          COINGECKO_CACHE_TTL_MS: ${{ vars.COINGECKO_CACHE_TTL_MS }}
+          COINGECKO_MAX_RETRIES: ${{ vars.COINGECKO_MAX_RETRIES }}
+          SOLANA_NETWORK: ${{ vars.SOLANA_NETWORK }}
+        run: npm run grade

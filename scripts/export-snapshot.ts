@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createClient, type Row } from "@libsql/client";
+import type { StoredGrade } from "../src/lib/grade/types.js";
 import type { EvidenceRecord, StoredCall } from "../src/lib/ledger/ledger.js";
 import { secretNamesInSnapshot, selectCallsForSnapshot } from "../src/lib/dashboard/snapshot.js";
 
@@ -22,6 +23,8 @@ const SECRET_NAMES = [
   "COINGECKO_PRO_API_KEY",
   "COINGECKO_DEMO_API_KEY",
   "GEMINI_API_KEY",
+  "TELEGRAM_BOT_TOKEN",
+  "TELEGRAM_WEBHOOK_SECRET",
 ] as const;
 
 async function main(): Promise<void> {
@@ -52,11 +55,45 @@ async function main(): Promise<void> {
       });
       evidence.push(...evidenceResult.rows.map(rowToEvidence));
     }
+    await db.execute(`CREATE TABLE IF NOT EXISTS grades (
+      call_id TEXT NOT NULL,
+      horizon TEXT NOT NULL,
+      graded_at TEXT NOT NULL,
+      price_usd TEXT,
+      reserve_in_usd TEXT,
+      pct_change_price REAL,
+      pct_change_liquidity REAL,
+      outcome TEXT NOT NULL,
+      evidence_id TEXT,
+      PRIMARY KEY (call_id, horizon)
+    )`);
+    const callIds = picked.map((call) => call.id);
+    let grades: StoredGrade[] = [];
+    if (callIds.length > 0) {
+      const placeholders = callIds.map(() => "?").join(", ");
+      const gradeResult = await db.execute({
+        sql: `SELECT call_id, horizon, graded_at, price_usd, reserve_in_usd, pct_change_price, pct_change_liquidity, outcome, evidence_id
+              FROM grades WHERE call_id IN (${placeholders}) ORDER BY graded_at DESC`,
+        args: callIds,
+      });
+      grades = gradeResult.rows.map(rowToGrade);
+      const extraIds = grades.flatMap((grade) => (grade.evidenceId && !evidence.some((row) => row.id === grade.evidenceId) ? [grade.evidenceId] : []));
+      if (extraIds.length > 0) {
+        const extraPlaceholders = extraIds.map(() => "?").join(", ");
+        const extra = await db.execute({
+          sql: `SELECT id, content_hash, endpoint, params_json, fetched_at, http_status, body_json
+                FROM evidence WHERE id IN (${extraPlaceholders})`,
+          args: extraIds,
+        });
+        evidence.push(...extra.rows.map(rowToEvidence));
+      }
+    }
     const snapshot = {
       exported_at: new Date().toISOString(),
       source:
-        "Exported from the live Turso ledger by scripts/export-snapshot.ts. Only real calls and the evidence rows they reference.",
+        "Exported from the live Turso ledger by scripts/export-snapshot.ts. Only real calls, their grades, and the evidence rows they reference.",
       calls: picked,
+      grades,
       evidence,
     };
     const json = `${JSON.stringify(snapshot, null, 2)}\n`;
@@ -70,7 +107,7 @@ async function main(): Promise<void> {
     writeFileSync(destination, json);
     const verdicts = [...new Set(picked.map((call) => call.verdict))].sort();
     console.log(
-      `Wrote ${picked.length} calls and ${evidence.length} evidence rows (${verdicts.join(", ") || "no verdicts"}) to src/lib/fixtures/demo-snapshot.json`,
+      `Wrote ${picked.length} calls, ${grades.length} grades, and ${evidence.length} evidence rows (${verdicts.join(", ") || "no verdicts"}) to src/lib/fixtures/demo-snapshot.json`,
     );
   } finally {
     db.close();
@@ -121,6 +158,20 @@ function rowToCall(row: Row): StoredCall {
     memoText: String(row.memo_text),
     memoSource: String(row.memo_source),
     verificationJson: String(row.verification_json),
+  };
+}
+
+function rowToGrade(row: Row): StoredGrade {
+  return {
+    callId: String(row.call_id),
+    horizon: String(row.horizon),
+    gradedAt: String(row.graded_at),
+    priceUsd: row.price_usd == null ? null : String(row.price_usd),
+    reserveInUsd: row.reserve_in_usd == null ? null : String(row.reserve_in_usd),
+    pctChangePrice: row.pct_change_price == null ? null : Number(row.pct_change_price),
+    pctChangeLiquidity: row.pct_change_liquidity == null ? null : Number(row.pct_change_liquidity),
+    outcome: String(row.outcome),
+    evidenceId: row.evidence_id == null ? null : String(row.evidence_id),
   };
 }
 

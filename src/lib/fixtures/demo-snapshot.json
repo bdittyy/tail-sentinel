@@ -1,6 +1,7 @@
 {
   "exported_at": "2026-12-02T23:15:33.377Z",
   "source": "Exported from the live Turso ledger by scripts/export-snapshot.ts. Only real calls and the evidence rows they reference.",
+  "grades": [],
   "calls": [
     {
       "id": "5ea2b421bff3caa1fbf25105237f297274e4ef83d8dc88dbff2d9307e1923054",

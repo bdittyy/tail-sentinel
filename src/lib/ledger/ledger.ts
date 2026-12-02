@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { createClient, type Client } from "@libsql/client";
+import { createClient, type Client, type Row } from "@libsql/client";
 
 /**
  * Evidence ledger.
@@ -76,6 +76,7 @@ export interface EvidenceLedger {
   saveCall(input: StoredCall): Promise<{ inserted: boolean }>;
   getCall(id: string): Promise<StoredCall | null>;
   countCalls(): Promise<number>;
+  listCallsAt(scannedAt: string): Promise<StoredCall[]>;
   close(): void;
 }
 
@@ -83,6 +84,11 @@ export interface OpenLedgerOptions {
   url: string;
   authToken?: string;
 }
+
+const CALL_SELECT = `SELECT id, scanned_at, network, pool_address, base_token_address, base_token_symbol, pool_name,
+  verdict, score, reasons_json, price_usd, reserve_in_usd, fdv_usd, volume_h24_usd,
+  evidence_ids_json, grade_due_1h, grade_due_6h, grade_due_24h, memo_text, memo_source, verification_json
+  FROM calls`;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS evidence (
@@ -122,6 +128,19 @@ CREATE TABLE IF NOT EXISTS calls (
 );
 CREATE INDEX IF NOT EXISTS idx_calls_scanned_at ON calls (scanned_at);
 CREATE INDEX IF NOT EXISTS idx_calls_grade_due_1h ON calls (grade_due_1h);
+CREATE TABLE IF NOT EXISTS grades (
+  call_id TEXT NOT NULL,
+  horizon TEXT NOT NULL,
+  graded_at TEXT NOT NULL,
+  price_usd TEXT,
+  reserve_in_usd TEXT,
+  pct_change_price REAL,
+  pct_change_liquidity REAL,
+  outcome TEXT NOT NULL,
+  evidence_id TEXT,
+  PRIMARY KEY (call_id, horizon)
+);
+CREATE INDEX IF NOT EXISTS idx_grades_graded_at ON grades (graded_at);
 `;
 
 export async function openLedger(options: OpenLedgerOptions): Promise<EvidenceLedger> {
@@ -204,6 +223,13 @@ export async function openLedger(options: OpenLedgerOptions): Promise<EvidenceLe
       const result = await db.execute("SELECT COUNT(*) AS n FROM calls");
       return Number(result.rows[0]?.n ?? 0);
     },
+    async listCallsAt(scannedAt) {
+      const result = await db.execute({
+        sql: `${CALL_SELECT} WHERE scanned_at = ? ORDER BY pool_address`,
+        args: [scannedAt],
+      });
+      return result.rows.map(rowToCall);
+    },
     close() {
       if (closed) return;
       closed = true;
@@ -234,16 +260,7 @@ export function sha256(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
-async function readCall(db: Client, id: string): Promise<StoredCall | null> {
-  const result = await db.execute({
-    sql: `SELECT id, scanned_at, network, pool_address, base_token_address, base_token_symbol, pool_name,
-            verdict, score, reasons_json, price_usd, reserve_in_usd, fdv_usd, volume_h24_usd,
-            evidence_ids_json, grade_due_1h, grade_due_6h, grade_due_24h, memo_text, memo_source, verification_json
-          FROM calls WHERE id = ?`,
-    args: [id],
-  });
-  const row = result.rows[0];
-  if (!row) return null;
+export function rowToCall(row: Row): StoredCall {
   return {
     id: String(row.id),
     scannedAt: String(row.scanned_at),
@@ -267,6 +284,15 @@ async function readCall(db: Client, id: string): Promise<StoredCall | null> {
     memoSource: String(row.memo_source),
     verificationJson: String(row.verification_json),
   };
+}
+
+async function readCall(db: Client, id: string): Promise<StoredCall | null> {
+  const result = await db.execute({
+    sql: `${CALL_SELECT} WHERE id = ?`,
+    args: [id],
+  });
+  const row = result.rows[0];
+  return row ? rowToCall(row) : null;
 }
 
 async function readById(db: Client, id: string): Promise<EvidenceRecord | null> {
