@@ -12,6 +12,7 @@
     "build": "next build",
     "start": "next start",
     "scan": "tsx scripts/scan.ts",
+    "export-snapshot": "tsx scripts/export-snapshot.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

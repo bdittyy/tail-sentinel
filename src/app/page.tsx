@@ -4,6 +4,7 @@ import { Attribution, VerdictBadge } from "../components/chrome";
 import { formatAge, formatScore, formatUsd, formatWhen } from "../lib/dashboard/format";
 import { loadBoard } from "../lib/dashboard/load";
 import { evidenceFor, memoPreview, poolCreatedAt } from "../lib/dashboard/present";
+import { emptyVerdictMessage } from "../lib/dashboard/snapshot";
 
 const filters = ["All", "Watch", "Caution", "Avoid"] as const;
 
@@ -45,7 +46,9 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
 
       <ul className="mt-6 space-y-3">
         {visible.length === 0 ? (
-          <li className="rounded-2xl border border-white/10 bg-white/5 px-4 py-8 text-sm text-slate-400">No calls for this filter.</li>
+          <li className="rounded-2xl border border-white/10 bg-white/5 px-4 py-8 text-sm text-slate-400">
+            {selected === "All" ? "No calls in this snapshot." : emptyVerdictMessage(selected)}
+          </li>
         ) : (
           visible.map((call) => {
             const records = evidenceFor(call, board.evidenceById);

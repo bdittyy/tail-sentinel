@@ -59,7 +59,15 @@ The website is a Next.js app in this same repo. It reads the Turso ledger on the
 npm run dev
 ```
 
-Open http://localhost:3000. With Turso blank, the pages use the committed demo snapshot and show a Demo data banner. Set `DEMO_MODE=1` to force that snapshot even if Turso is filled in. With both Turso variables set, the feed is the live calls, newest first, and the page refreshes every 60 seconds.
+Open http://localhost:3000. With Turso blank, the pages use the committed demo snapshot and show a Demo data banner. Until someone runs the export, that snapshot is the one real BONO pool captured from CoinGecko on 2 Dec 2026, graded from that response only. It has no Watch or Avoid cards. Those filters say so instead of inventing a call. Set `DEMO_MODE=1` to force the snapshot even if Turso is filled in. With both Turso variables set, the feed is the live calls, newest first, and the page refreshes every 60 seconds.
+
+To replace the snapshot with the live ledger, run **Actions → Refresh demo snapshot → Run workflow**, or locally:
+
+```bash
+npm run export-snapshot
+```
+
+That reads Turso, keeps the latest 25 calls, adds the newest call of any verdict those 25 missed, and writes only those calls and the evidence rows they cite. It refuses to write the file if a configured secret value appears in it.
 
 Deploy the repo to Vercel Hobby. Add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` as server environment variables, not `NEXT_PUBLIC_` ones. Leave them empty on a preview if you want the demo snapshot.
 
