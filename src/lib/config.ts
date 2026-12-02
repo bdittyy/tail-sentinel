@@ -30,7 +30,7 @@ export interface AppConfig {
 
 const LOCAL_DATABASE_URL = "file:data/ledger.db";
 
-export function readConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+export function readConfig(env: Record<string, string | undefined> = process.env): AppConfig {
   const databaseUrl = blankToUndefined(env.TURSO_DATABASE_URL) ?? LOCAL_DATABASE_URL;
   const databaseAuthToken = blankToUndefined(env.TURSO_AUTH_TOKEN);
 
@@ -83,7 +83,7 @@ export function ledgerPersistenceLabel(url: string): string {
  * GitHub Actions sets CI and GITHUB_ACTIONS. A scan there must not fall back
  * to a file on the runner, because that file is deleted when the job ends.
  */
-export function assertCiLedger(env: NodeJS.ProcessEnv): void {
+export function assertCiLedger(env: Record<string, string | undefined>): void {
   if (!isCi(env)) return;
   const missing = ["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN"].filter((name) => !blankToUndefined(env[name]));
   if (missing.length === 0) return;
@@ -94,7 +94,7 @@ export function assertCiLedger(env: NodeJS.ProcessEnv): void {
   );
 }
 
-function isCi(env: NodeJS.ProcessEnv): boolean {
+function isCi(env: Record<string, string | undefined>): boolean {
   return Boolean(blankToUndefined(env.CI) || blankToUndefined(env.GITHUB_ACTIONS));
 }
 
@@ -104,7 +104,7 @@ function blankToUndefined(value: string | undefined): string | undefined {
 }
 
 function readOptionalInt(
-  env: NodeJS.ProcessEnv,
+  env: Record<string, string | undefined>,
   name: string,
   min: number,
   max: number,

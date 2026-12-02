@@ -51,6 +51,20 @@ Run the tests again any time with:
 npm test
 ```
 
+## Dashboard
+
+The website is a Next.js app in this same repo. It reads the Turso ledger on the server. The browser never sees `TURSO_DATABASE_URL` or `TURSO_AUTH_TOKEN`.
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3000. With Turso blank, the pages use the committed demo snapshot and show a Demo data banner. Set `DEMO_MODE=1` to force that snapshot even if Turso is filled in. With both Turso variables set, the feed is the live calls, newest first, and the page refreshes every 60 seconds.
+
+Deploy the repo to Vercel Hobby. Add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` as server environment variables, not `NEXT_PUBLIC_` ones. Leave them empty on a preview if you want the demo snapshot.
+
+Pages: `/` the feed, `/call/[id]` the memo and receipts, `/about` how the pipeline works.
+
 ## Schedule
 
 Two workflows are checked in:
@@ -94,6 +108,8 @@ src/lib/coingecko/       HTTP client: keyless, Demo, or Pro, with retries and a 
 src/lib/ledger/          evidence rows and call rows in SQLite or Turso
 src/lib/scan/            one cycle, the rules, the template memo, and the verifier
 src/lib/gemini/          optional Gemini memo (server only)
+src/lib/dashboard/       server-side reads for the website
+src/app/                 Next.js pages
 src/lib/config.ts        reads environment variables (server only)
 ```
 

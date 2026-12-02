@@ -74,7 +74,7 @@ describe("loadDotEnv", () => {
     const dir = mkdtempSync(join(tmpdir(), "dotenv-"));
     const path = join(dir, ".env");
     writeFileSync(path, '# comment\nCOINGECKO_DEMO_API_KEY="demo-key"\nSCAN_MAX_CANDIDATES=2\nALREADY=from-file\n');
-    const env: NodeJS.ProcessEnv = { ALREADY: "from-shell" };
+    const env: Record<string, string | undefined> = { ALREADY: "from-shell" };
     loadDotEnv(path, env);
     expect(env.COINGECKO_DEMO_API_KEY).toBe("demo-key");
     expect(env.SCAN_MAX_CANDIDATES).toBe("2");

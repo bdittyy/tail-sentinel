@@ -1,5 +1,5 @@
-import { valueAtPath } from "./json-path.js";
-import type { Verdict } from "./risk.js";
+import { valueAtPath } from "./json-path";
+import type { Verdict } from "./risk";
 
 /**
  * Checks a memo against the raw ledger bodies.
@@ -32,6 +32,8 @@ export interface VerificationStats {
 export interface VerificationResult {
   publishedText: string;
   stats: VerificationStats;
+  /** Claims that passed. Stored with the call so the dashboard can open a receipt for each one. */
+  kept: MemoClaim[];
   dropped: Array<{ text: string; reason: string }>;
 }
 
@@ -42,7 +44,7 @@ export function verifyMemo(
   verdict: Verdict,
   getBody: (evidenceId: string) => string | null,
 ): VerificationResult {
-  const kept: string[] = [];
+  const kept: MemoClaim[] = [];
   const dropped: Array<{ text: string; reason: string }> = [];
   let numbersChecked = 0;
   let numbersUntraced = 0;
@@ -51,12 +53,12 @@ export function verifyMemo(
     const outcome = checkClaim(claim, verdict, getBody);
     numbersChecked += outcome.numbersChecked;
     numbersUntraced += outcome.numbersUntraced;
-    if (outcome.ok) kept.push(claim.text.trim());
+    if (outcome.ok) kept.push({ ...claim, text: claim.text.trim() });
     else dropped.push({ text: claim.text, reason: outcome.reason });
   }
 
   const preface = `Verdict: ${verdict}. Not financial advice. Tail Sentinel does not trade and does not vouch for the token.`;
-  const publishedText = [preface, ...kept.filter((text) => text.length > 0)].join(" ");
+  const publishedText = [preface, ...kept.map((claim) => claim.text).filter((text) => text.length > 0)].join(" ");
 
   return {
     publishedText,
@@ -67,6 +69,7 @@ export function verifyMemo(
       numbersChecked,
       numbersUntraced,
     },
+    kept,
     dropped,
   };
 }
@@ -81,11 +84,33 @@ export function valuesMatch(expected: unknown, claim: string): boolean {
         : null;
   if (expectedText === null) return false;
   if (expectedText === claim) return true;
-  const left = Number(expectedText);
-  const right = Number(claim);
+  const left = Number(expectedText.replace(/,/g, ""));
+  const right = Number(claim.replace(/,/g, ""));
   if (!Number.isFinite(left) || !Number.isFinite(right)) return false;
   const scale = Math.max(1, Math.abs(left));
-  return Math.abs(left - right) <= scale * 1e-4;
+  if (Math.abs(left - right) <= scale * 1e-4) return true;
+  return withinRounding(left, claim);
+}
+
+/**
+ * True when `claim` is `expected` rounded to the decimal places written in the claim.
+ * 72.747… matches 72.7. 12532.1107 matches 12,532.11. 12532.1107 does not match 99000.
+ */
+export function withinRounding(expected: number, claim: string): boolean {
+  const cleaned = claim.replace(/,/g, "").replace(/^\+/, "");
+  const claimed = Number(cleaned);
+  if (!Number.isFinite(claimed) || !/^-?\d+(\.\d+)?$/.test(cleaned)) return false;
+  const decimals = decimalPlaces(cleaned);
+  const factor = 10 ** decimals;
+  const rounded = Math.round((expected + Number.EPSILON) * factor) / factor;
+  const dust = 10 ** -decimals * 1e-6 + 1e-9;
+  return Math.abs(rounded - claimed) <= dust;
+}
+
+function decimalPlaces(cleaned: string): number {
+  const dot = cleaned.indexOf(".");
+  if (dot === -1) return 0;
+  return cleaned.length - dot - 1;
 }
 
 function checkClaim(
