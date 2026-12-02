@@ -1,0 +1,24 @@
+{
+  "name": "tail-sentinel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Autonomous Solana new-pool scout with a CoinGecko evidence ledger. Does not trade.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "scan": "tsx scripts/scan.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.15.15"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
