@@ -1,0 +1,222 @@
+import { describe, expect, it } from "vitest";
+
+import { capabilitiesForTier, type CoinGeckoTier } from "../coingecko/capabilities.js";
+import { CoinGeckoRequestError, type CoinGeckoClient, type CoinGeckoResult, type QueryParams } from "../coingecko/client.js";
+import type { EvidenceInput, EvidenceLedger } from "../ledger/ledger.js";
+import { MEGAFILTER_PATH, newPoolsPath, tokenInfoPath, topHoldersPath } from "../coingecko/paths.js";
+import { formatSummary, runScan } from "./run-scan.js";
+
+function poolList(mint: string, pool: string) {
+  return {
+    data: [
+      {
+        id: `solana_${pool}`,
+        type: "pool",
+        attributes: { address: pool, name: "AAA / SOL", reserve_in_usd: "9000" },
+        relationships: {
+          base_token: { data: { id: `solana_${mint}`, type: "token" } },
+        },
+      },
+    ],
+    included: [
+      {
+        id: `solana_${mint}`,
+        type: "token",
+        attributes: { address: mint, symbol: "AAA" },
+      },
+    ],
+  };
+}
+
+function result(endpoint: string, body: unknown, params: Record<string, string> = {}): CoinGeckoResult {
+  return {
+    endpoint,
+    params,
+    status: 200,
+    url: `https://api.coingecko.com/api/v3${endpoint}`,
+    rawText: JSON.stringify(body),
+    body,
+    fetchedAt: "2026-12-02T20:00:00.000Z",
+    fromCache: false,
+  };
+}
+
+function planGate(endpoint: string): CoinGeckoRequestError {
+  const message = "Requests without API key are not allowed for this endpoint. Sign up for an API plan.";
+  return new CoinGeckoRequestError(
+    `CoinGecko request failed (401) ${endpoint}: ${message}`,
+    401,
+    endpoint,
+    {},
+    JSON.stringify({ status: { error_code: 401, error_message: message } }),
+    "2026-12-02T20:00:00.000Z",
+  );
+}
+
+function fakeClient(tier: CoinGeckoTier, respond: (endpoint: string) => CoinGeckoResult | CoinGeckoRequestError) {
+  const calls: string[] = [];
+  const client: CoinGeckoClient = {
+    tier,
+    capabilities: capabilitiesForTier(tier),
+    async get(endpoint: string, _params?: QueryParams) {
+      calls.push(endpoint);
+      const outcome = respond(endpoint);
+      if (outcome instanceof CoinGeckoRequestError) throw outcome;
+      return outcome;
+    },
+  };
+  return { client, calls };
+}
+
+function memoryLedger() {
+  const rows: EvidenceInput[] = [];
+  const ledger: EvidenceLedger = {
+    async record(input) {
+      rows.push(input);
+      return {
+        inserted: true,
+        record: {
+          id: String(rows.length),
+          contentHash: "hash",
+          endpoint: input.endpoint,
+          params: input.params,
+          fetchedAt: input.fetchedAt,
+          httpStatus: input.httpStatus,
+          bodyJson: input.bodyJson,
+        },
+      };
+    },
+    async getById() {
+      return null;
+    },
+    async count() {
+      return rows.length;
+    },
+    close() {},
+  };
+  return { ledger, rows };
+}
+
+describe("runScan", () => {
+  it("on the keyless tier fetches new pools only and still records that response", async () => {
+    const { client, calls } = fakeClient("keyless", (endpoint) => {
+      if (endpoint === newPoolsPath("solana")) return result(endpoint, poolList("MINT1", "POOL1"));
+      throw new Error(`unexpected call ${endpoint}`);
+    });
+    const { ledger, rows } = memoryLedger();
+
+    const summary = await runScan({
+      client,
+      ledger,
+      network: "solana",
+      maxCandidates: 5,
+      ledgerPersistence: "local file",
+      now: () => 0,
+    });
+
+    expect(calls).toEqual([newPoolsPath("solana")]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.bodyJson).toContain("MINT1");
+    expect(summary.poolsFound).toBe(1);
+    expect(summary.candidatesSelected).toBe(1);
+    expect(summary.tokenInfoSkipped).toBe(1);
+    expect(summary.tokenInfoOk).toBe(0);
+    expect(summary.topHoldersFetched).toBe(0);
+    expect(summary.megafilterNote).toMatch(/skipped/i);
+    expect(summary.ledgerRowsWritten).toBe(1);
+    expect(formatSummary(summary)).toContain("Data by CoinGecko API");
+  });
+
+  it("with a pro key uses megafilter candidates and requests token info plus top holders", async () => {
+    const { client, calls } = fakeClient("pro", (endpoint) => {
+      if (endpoint === newPoolsPath("solana")) return result(endpoint, poolList("FROM_NEW", "POOLNEW"));
+      if (endpoint === MEGAFILTER_PATH) return result(endpoint, poolList("FROM_MEGA", "POOLMEGA"));
+      if (endpoint === tokenInfoPath("solana", "FROM_MEGA")) return result(endpoint, { data: { id: "info" } });
+      if (endpoint === topHoldersPath("solana", "FROM_MEGA")) return result(endpoint, { data: [] });
+      throw new Error(`unexpected call ${endpoint}`);
+    });
+    const { ledger, rows } = memoryLedger();
+
+    const summary = await runScan({
+      client,
+      ledger,
+      network: "solana",
+      maxCandidates: 5,
+      ledgerPersistence: "turso",
+      now: () => 1_000,
+    });
+
+    expect(calls).toEqual([
+      newPoolsPath("solana"),
+      MEGAFILTER_PATH,
+      tokenInfoPath("solana", "FROM_MEGA"),
+      topHoldersPath("solana", "FROM_MEGA"),
+    ]);
+    expect(summary.poolSource).toBe("megafilter");
+    expect(summary.candidatesSelected).toBe(1);
+    expect(summary.tokenInfoOk).toBe(1);
+    expect(summary.topHoldersFetched).toBe(1);
+    expect(rows).toHaveLength(4);
+  });
+
+  it("stops token info after a plan refusal and still finishes the scan", async () => {
+    const mints = ["MINT1", "MINT2", "MINT3"];
+    const { client, calls } = fakeClient("demo", (endpoint) => {
+      if (endpoint === newPoolsPath("solana")) {
+        return result(endpoint, {
+          data: mints.map((mint, index) => ({
+            id: `solana_POOL${index}`,
+            type: "pool",
+            attributes: { address: `POOL${index}`, name: "AAA / SOL" },
+            relationships: { base_token: { data: { id: `solana_${mint}`, type: "token" } } },
+          })),
+          included: mints.map((mint) => ({
+            id: `solana_${mint}`,
+            type: "token",
+            attributes: { address: mint, symbol: "AAA" },
+          })),
+        });
+      }
+      if (endpoint.endsWith("/info")) throw planGate(endpoint);
+      throw new Error(`unexpected call ${endpoint}`);
+    });
+    const { ledger, rows } = memoryLedger();
+
+    const summary = await runScan({
+      client,
+      ledger,
+      network: "solana",
+      maxCandidates: 5,
+      ledgerPersistence: "local file",
+      now: () => 0,
+    });
+
+    const infoCalls = calls.filter((endpoint) => endpoint.endsWith("/info"));
+    expect(infoCalls).toHaveLength(1);
+    expect(summary.poolsFound).toBe(3);
+    expect(summary.tokenInfoFailed).toBe(1);
+    expect(summary.tokenInfoSkipped).toBe(2);
+    expect(summary.tokenInfoNote).toMatch(/refused/i);
+    expect(summary.topHoldersFetched).toBe(0);
+    expect(rows.some((row) => row.httpStatus === 401)).toBe(true);
+    expect(summary.ledgerRowsWritten).toBe(2);
+  });
+
+  it("does not write a ledger row for a cached pool response", async () => {
+    const cached = result(newPoolsPath("solana"), poolList("MINT1", "POOL1"));
+    cached.fromCache = true;
+    const { client } = fakeClient("keyless", () => cached);
+    const { ledger, rows } = memoryLedger();
+    const summary = await runScan({
+      client,
+      ledger,
+      network: "solana",
+      maxCandidates: 5,
+      ledgerPersistence: "local file",
+      now: () => 0,
+    });
+    expect(rows).toHaveLength(0);
+    expect(summary.poolsFound).toBe(1);
+    expect(summary.ledgerRowsWritten).toBe(0);
+  });
+});
