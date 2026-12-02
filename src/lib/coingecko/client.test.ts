@@ -51,7 +51,10 @@ describe("CoinGecko client auth", () => {
     const cg = client({ fetchImpl, demoApiKey: `  ${DEMO_KEY}  ` });
     expect(cg.tier).toBe("demo");
     expect(cg.capabilities.tokenInfo).toBe(true);
+    expect(cg.capabilities.trades).toBe(true);
+    expect(cg.capabilities.ohlcv).toBe(true);
     expect(cg.capabilities.megafilter).toBe(false);
+    expect(cg.capabilities.topHolders).toBe(false);
 
     await cg.get("/ping");
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, { headers: Record<string, string> }];

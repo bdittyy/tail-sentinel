@@ -12,6 +12,8 @@ export interface PoolCandidate {
   reserveInUsd: string | null;
   poolCreatedAt: string | null;
   dexId: string | null;
+  /** Index of this pool in the response `data` array. Citation paths use it. */
+  sourceIndex: number;
 }
 
 interface JsonObject {
@@ -32,7 +34,8 @@ export function parsePoolList(body: unknown): PoolCandidate[] {
   }
 
   const pools: PoolCandidate[] = [];
-  for (const item of body.data) {
+  for (let index = 0; index < body.data.length; index++) {
+    const item = body.data[index];
     if (!isObject(item) || item.type !== "pool") continue;
     const attributes = isObject(item.attributes) ? item.attributes : {};
     const relationships = isObject(item.relationships) ? item.relationships : {};
@@ -54,6 +57,7 @@ export function parsePoolList(body: unknown): PoolCandidate[] {
       reserveInUsd: asString(attributes.reserve_in_usd),
       poolCreatedAt: asString(attributes.pool_created_at),
       dexId: relationshipId(relationships.dex),
+      sourceIndex: index,
     });
   }
   return pools;

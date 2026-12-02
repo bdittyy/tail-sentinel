@@ -103,4 +103,64 @@ describe("evidence ledger", () => {
     expect(loaded?.params.q).toBe(`a'b"c`);
     expect(loaded?.httpStatus).toBe(401);
   });
+
+  it("stores a call with the snapshot and the grade times", async () => {
+    const ledger = await tempLedger();
+    const saved = await ledger.saveCall({
+      id: "call-1",
+      scannedAt: "2026-12-02T20:00:00.000Z",
+      network: "solana",
+      poolAddress: "POOL",
+      baseTokenAddress: "MINT",
+      baseTokenSymbol: "AAA",
+      poolName: "AAA / SOL",
+      verdict: "Caution",
+      score: 70,
+      reasonsJson: JSON.stringify([{ code: "pool_very_new", level: "caution" }]),
+      priceUsd: "0.01",
+      reserveInUsd: "12532.1107",
+      fdvUsd: null,
+      volumeH24Usd: "3465.0950594829",
+      evidenceIdsJson: JSON.stringify(["evidence-1"]),
+      gradeDue1h: "2026-12-02T21:00:00.000Z",
+      gradeDue6h: "2026-12-02T02:00:00.000Z",
+      gradeDue24h: "2026-12-03T20:00:00.000Z",
+      memoText: "Verdict: Caution. Not financial advice.",
+      memoSource: "template",
+      verificationJson: JSON.stringify({ claims: 1, verified: 1, dropped: 0 }),
+    });
+    expect(saved.inserted).toBe(true);
+    const again = await ledger.saveCall({
+      id: "call-1",
+      scannedAt: "2026-12-02T20:00:00.000Z",
+      network: "solana",
+      poolAddress: "POOL",
+      baseTokenAddress: "MINT",
+      baseTokenSymbol: null,
+      poolName: null,
+      verdict: "Avoid",
+      score: 0,
+      reasonsJson: "[]",
+      priceUsd: null,
+      reserveInUsd: null,
+      fdvUsd: null,
+      volumeH24Usd: null,
+      evidenceIdsJson: "[]",
+      gradeDue1h: "2026-12-02T21:00:00.000Z",
+      gradeDue6h: "2026-12-03T02:00:00.000Z",
+      gradeDue24h: "2026-12-03T20:00:00.000Z",
+      memoText: "duplicate",
+      memoSource: "template",
+      verificationJson: "{}",
+    });
+    expect(again.inserted).toBe(false);
+    const loaded = await ledger.getCall("call-1");
+    expect(loaded?.verdict).toBe("Caution");
+    expect(loaded?.reserveInUsd).toBe("12532.1107");
+    expect(loaded?.priceUsd).toBe("0.01");
+    expect(loaded?.gradeDue1h).toBe("2026-12-02T21:00:00.000Z");
+    expect(loaded?.memoSource).toBe("template");
+    expect(await ledger.countCalls()).toBe(1);
+    expect(await ledger.getCall("missing")).toBeNull();
+  });
 });

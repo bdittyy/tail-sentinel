@@ -12,6 +12,19 @@ export function topHoldersPath(network: string, tokenAddress: string): string {
   return `/onchain/networks/${encodeURIComponent(network)}/tokens/${encodeURIComponent(tokenAddress)}/top_holders`;
 }
 
+export function poolTradesPath(network: string, poolAddress: string): string {
+  return `/onchain/networks/${encodeURIComponent(network)}/pools/${encodeURIComponent(poolAddress)}/trades`;
+}
+
+export function poolOhlcvPath(network: string, poolAddress: string, timeframe = "minute"): string {
+  return `/onchain/networks/${encodeURIComponent(network)}/pools/${encodeURIComponent(poolAddress)}/ohlcv/${encodeURIComponent(timeframe)}`;
+}
+
+/** Five-minute candles, one hour of them, priced in USD for the base token. */
+export function ohlcvParams(): Record<string, string | number> {
+  return { aggregate: 5, limit: 12, currency: "usd", token: "base" };
+}
+
 export const MEGAFILTER_PATH = "/onchain/pools/megafilter";
 
 /**

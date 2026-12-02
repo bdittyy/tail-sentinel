@@ -23,6 +23,9 @@ export interface AppConfig {
   solanaNetwork: string;
   databaseUrl: string;
   databaseAuthToken?: string;
+  /** Set only when GEMINI_API_KEY is non-blank. Server-side only. */
+  geminiApiKey?: string;
+  geminiModel: string;
 }
 
 const LOCAL_DATABASE_URL = "file:data/ledger.db";
@@ -42,6 +45,11 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error("SOLANA_NETWORK must be a CoinGecko network id such as solana.");
   }
 
+  const geminiModel = blankToUndefined(env.GEMINI_MODEL) ?? "gemini-2.5-flash";
+  if (!/^[A-Za-z0-9._-]+$/.test(geminiModel)) {
+    throw new Error("GEMINI_MODEL must be a model id such as gemini-2.5-flash.");
+  }
+
   return {
     demoApiKey: blankToUndefined(env.COINGECKO_DEMO_API_KEY),
     proApiKey: blankToUndefined(env.COINGECKO_PRO_API_KEY),
@@ -52,6 +60,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     solanaNetwork: network,
     databaseUrl,
     databaseAuthToken,
+    geminiApiKey: blankToUndefined(env.GEMINI_API_KEY),
+    geminiModel,
   };
 }
 
