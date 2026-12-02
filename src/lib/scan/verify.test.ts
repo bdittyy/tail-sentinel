@@ -64,9 +64,32 @@ describe("verifyMemo", () => {
     expect(result.publishedText.toLowerCase()).not.toContain("safe");
   });
 
-  it("accepts a small rounding of the cited value and rejects a different magnitude", () => {
+  it("accepts a rounded citation and rejects a different magnitude", () => {
     expect(valuesMatch("12532.1107", "12532.11")).toBe(true);
-    expect(valuesMatch("12532.1107", "15000")).toBe(false);
+    expect(valuesMatch("12532.1107", "12,532.11")).toBe(true);
+    expect(valuesMatch("72.74778837438193", "72.7")).toBe(true);
+    expect(valuesMatch("10.72", "10.7")).toBe(true);
+    expect(valuesMatch("12532.1107", "99000")).toBe(false);
+    expect(valuesMatch("72.74778837438193", "80")).toBe(false);
     expect(numbersIn("Address 7TprYui stays intact. Value is 10.72.")).toEqual(["10.72"]);
+  });
+
+  it("keeps a memo sentence that rounds a GT score to one decimal", () => {
+    const raw = JSON.stringify({ data: { attributes: { gt_score: 72.74778837438193 } } });
+    const draft: MemoDraft = {
+      source: "llm",
+      claims: [
+        {
+          text: "GT score is 72.7.",
+          evidenceId: "e1",
+          jsonPath: "data.attributes.gt_score",
+          value: "72.7",
+        },
+      ],
+    };
+    const result = verifyMemo(draft, "Watch", () => raw);
+    expect(result.stats.dropped).toBe(0);
+    expect(result.stats.numbersUntraced).toBe(0);
+    expect(result.kept[0]?.value).toBe("72.7");
   });
 });

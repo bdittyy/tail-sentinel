@@ -1,4 +1,4 @@
-import { readNumber, readObserved } from "./json-path.js";
+import { readNumber, readObserved } from "./json-path";
 
 /**
  * Deterministic rules for one new Solana pool.

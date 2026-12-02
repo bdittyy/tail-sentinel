@@ -8,7 +8,7 @@ import { resolve } from "node:path";
  */
 export function loadDotEnv(
   path = resolve(process.cwd(), ".env"),
-  env: NodeJS.ProcessEnv = process.env,
+  env: Record<string, string | undefined> = process.env,
 ): void {
   if (!existsSync(path)) return;
 

@@ -1,0 +1,43 @@
+{
+  "exported_at": "2026-12-02T20:43:26.000Z",
+  "source": "One pool from a live keyless CoinGecko new_pools response captured 2026-12-02. Graded by the rule engine from that response only. No example bodies and no edited fields. Replace this file with npm run export-snapshot once the live ledger should be the demo.",
+  "calls": [
+    {
+      "id": "458358c8c60ec2156daf42778a9b20a09eea15de270f3dbbd78205946f437153",
+      "scannedAt": "2026-12-02T20:43:26.000Z",
+      "network": "solana",
+      "poolAddress": "BoZzzXv9r72VHXQmkLjXFNZBy3CqtCmn2ERv1o2Qwtid",
+      "baseTokenAddress": "2uYrsQgW7nf88zkex8gPWkm9EDnfGFdZkCG4Kmhipump",
+      "baseTokenSymbol": "BONO",
+      "poolName": "BONO / SOL",
+      "verdict": "Caution",
+      "score": 75,
+      "reasonsJson": "[{\"code\":\"pool_very_new\",\"level\":\"caution\",\"message\":\"The pool was created very recently.\",\"evidenceId\":\"96007fd5079ae4b010b4b71b965c1970e4953759da662751ccbe433fa7df2596\",\"jsonPath\":\"data[0].attributes.pool_created_at\",\"observed\":\"2026-12-02T20:43:10Z\"},{\"code\":\"token_info_missing\",\"level\":\"unverifiable\",\"message\":\"Token security data was not available, so mint and freeze authority were not checked.\",\"evidenceId\":null,\"jsonPath\":null,\"observed\":null},{\"code\":\"top_holders_missing\",\"level\":\"unverifiable\",\"message\":\"The top holder list was not available. That endpoint is in beta.\",\"evidenceId\":null,\"jsonPath\":null,\"observed\":null},{\"code\":\"ohlcv_missing\",\"level\":\"unverifiable\",\"message\":\"Price candles were not available.\",\"evidenceId\":null,\"jsonPath\":null,\"observed\":null}]",
+      "priceUsd": "0.0000317965142786543965062149887938418010908226197162304825123492975",
+      "reserveInUsd": "12532.1107",
+      "fdvUsd": null,
+      "volumeH24Usd": "3465.0950594829",
+      "evidenceIdsJson": "[\"96007fd5079ae4b010b4b71b965c1970e4953759da662751ccbe433fa7df2596\"]",
+      "gradeDue1h": "2026-12-02T21:43:26.000Z",
+      "gradeDue6h": "2026-12-03T02:43:26.000Z",
+      "gradeDue24h": "2026-12-03T20:43:26.000Z",
+      "memoText": "Verdict: Caution. Not financial advice. Tail Sentinel does not trade and does not vouch for the token. The pool was created very recently. Observed value is 2026-12-02T20:43:10Z. Token security data was not available, so mint and freeze authority were not checked. The top holder list was not available. That endpoint is in beta. Price candles were not available.",
+      "memoSource": "template",
+      "verificationJson": "{\"claims\":4,\"verified\":4,\"dropped\":0,\"numbersChecked\":3,\"numbersUntraced\":0,\"kept\":[{\"text\":\"The pool was created very recently. Observed value is 2026-12-02T20:43:10Z.\",\"evidenceId\":\"96007fd5079ae4b010b4b71b965c1970e4953759da662751ccbe433fa7df2596\",\"jsonPath\":\"data[0].attributes.pool_created_at\",\"value\":\"2026-12-02T20:43:10Z\"},{\"text\":\"Token security data was not available, so mint and freeze authority were not checked.\",\"evidenceId\":null,\"jsonPath\":null,\"value\":null},{\"text\":\"The top holder list was not available. That endpoint is in beta.\",\"evidenceId\":null,\"jsonPath\":null,\"value\":null},{\"text\":\"Price candles were not available.\",\"evidenceId\":null,\"jsonPath\":null,\"value\":null}]}"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "96007fd5079ae4b010b4b71b965c1970e4953759da662751ccbe433fa7df2596",
+      "contentHash": "e28f202bf9dd788c83d673aac754489a091622fcde42748ff983180f3368b82d",
+      "endpoint": "/onchain/networks/solana/new_pools",
+      "params": {
+        "include": "base_token,quote_token,dex",
+        "page": "1"
+      },
+      "fetchedAt": "2026-12-02T20:43:26.000Z",
+      "httpStatus": 200,
+      "bodyJson": "{\"data\":[{\"id\":\"solana_BoZzzXv9r72VHXQmkLjXFNZBy3CqtCmn2ERv1o2Qwtid\",\"type\":\"pool\",\"attributes\":{\"base_token_price_usd\":\"0.0000317965142786543965062149887938418010908226197162304825123492975\",\"base_token_price_native_currency\":\"0.000000497536067110116\",\"quote_token_price_usd\":\"72.682995066296552486382820787963448396186506075\",\"quote_token_price_native_currency\":\"1.0\",\"base_token_price_quote_token\":\"0.0000004975360671\",\"quote_token_price_base_token\":\"2009904.53980229\",\"address\":\"BoZzzXv9r72VHXQmkLjXFNZBy3CqtCmn2ERv1o2Qwtid\",\"name\":\"BONO / SOL\",\"pool_created_at\":\"2026-12-02T20:43:10Z\",\"fdv_usd\":null,\"market_cap_usd\":null,\"price_change_percentage\":{\"m5\":\"9.434\",\"m15\":\"9.434\",\"m30\":\"9.434\",\"h1\":\"9.434\",\"h6\":\"9.434\",\"h24\":\"9.434\"},\"transactions\":{\"m5\":{\"buys\":56,\"sells\":48,\"buyers\":54,\"sellers\":38,\"unique_traders\":67},\"m15\":{\"buys\":56,\"sells\":48,\"buyers\":54,\"sellers\":38,\"unique_traders\":67},\"m30\":{\"buys\":56,\"sells\":48,\"buyers\":54,\"sellers\":38,\"unique_traders\":67},\"h1\":{\"buys\":56,\"sells\":48,\"buyers\":54,\"sellers\":38,\"unique_traders\":67},\"h6\":{\"buys\":56,\"sells\":48,\"buyers\":54,\"sellers\":38,\"unique_traders\":67},\"h24\":{\"buys\":56,\"sells\":48,\"buyers\":54,\"sellers\":38,\"unique_traders\":67}},\"volume_usd\":{\"m5\":\"3465.0950594829\",\"m15\":\"3465.0950594829\",\"m30\":\"3465.0950594829\",\"h1\":\"3465.0950594829\",\"h6\":\"3465.0950594829\",\"h24\":\"3465.0950594829\"},\"reserve_in_usd\":\"12532.1107\"},\"relationships\":{\"base_token\":{\"data\":{\"id\":\"solana_2uYrsQgW7nf88zkex8gPWkm9EDnfGFdZkCG4Kmhipump\",\"type\":\"token\"}},\"quote_token\":{\"data\":{\"id\":\"solana_So11111111111111111111111111111111111111112\",\"type\":\"token\"}},\"dex\":{\"data\":{\"id\":\"pumpswap\",\"type\":\"dex\"}}}}],\"included\":[{\"id\":\"solana_So11111111111111111111111111111111111111112\",\"type\":\"token\",\"attributes\":{\"address\":\"So11111111111111111111111111111111111111112\",\"name\":\"Wrapped SOL\",\"symbol\":\"SOL\",\"decimals\":9,\"image_url\":\"https://coin-images.coingecko.com/coins/images/21629/large/solana.jpg?1696520989\",\"coingecko_coin_id\":\"wrapped-solana\"}},{\"id\":\"pumpswap\",\"type\":\"dex\",\"attributes\":{\"name\":\"PumpSwap\"}},{\"id\":\"solana_2uYrsQgW7nf88zkex8gPWkm9EDnfGFdZkCG4Kmhipump\",\"type\":\"token\",\"attributes\":{\"address\":\"2uYrsQgW7nf88zkex8gPWkm9EDnfGFdZkCG4Kmhipump\",\"name\":\"Bonocoin\",\"symbol\":\"BONO\",\"decimals\":6,\"image_url\":null,\"coingecko_coin_id\":null}}]}"
+    }
+  ]
+}

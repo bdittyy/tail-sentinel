@@ -238,7 +238,7 @@ export async function runScan(options: RunScanOptions): Promise<ScanSummary> {
       evidenceIds: assessment.evidenceIds,
       memoText: verification.publishedText,
       memoSource: draft.source,
-      verificationJson: JSON.stringify(verification.stats),
+      verificationJson: JSON.stringify({ ...verification.stats, kept: verification.kept }),
     });
     const saved = await ledger.saveCall(call);
     if (saved.inserted) callsWritten += 1;

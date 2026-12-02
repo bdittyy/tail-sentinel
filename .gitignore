@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 .vercel/
+.next/
 next-env.d.ts
 *.tsbuildinfo
 
