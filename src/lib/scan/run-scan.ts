@@ -19,7 +19,9 @@ import {
 import { GeminiConfigError } from "../gemini/narrator.js";
 import { templateMemo, type NarratorInput } from "./memo.js";
 import { parsePoolList, selectCandidates, type PoolCandidate } from "./pools.js";
-import { assessCandidate, type EvidenceBody } from "./risk.js";
+import { priceDivergenceReason } from "../jupiter/divergence.js";
+import { JUPITER_LEDGER_ENDPOINT, type JupiterPriceResponse } from "../jupiter/price.js";
+import { assessCandidate, decideVerdict, scoreFromReasons, type EvidenceBody } from "./risk.js";
 import { verifyMemo, type MemoDraft } from "./verify.js";
 
 export interface ScanSummary {
@@ -55,6 +57,10 @@ export interface ScanSummary {
   ledgerRowsTotal: number;
   ledgerPersistence: string;
   memoNote: string;
+  jupiterChecked: number;
+  jupiterMissing: number;
+  jupiterDivergent: number;
+  jupiterNote: string;
   durationMs: number;
   scannedAt: string;
 }
@@ -68,6 +74,8 @@ export interface RunScanOptions {
   memoNote: string;
   /** When set, each candidate tries Gemini first and falls back to the template. */
   writeMemo?: (input: NarratorInput) => Promise<MemoDraft>;
+  /** When set, each new call fetches a Jupiter price and stores the raw response. */
+  jupiter?: (mint: string) => Promise<JupiterPriceResponse>;
   now?: () => number;
 }
 
@@ -189,6 +197,12 @@ export async function runScan(options: RunScanOptions): Promise<ScanSummary> {
   let geminiFailures = 0;
   let claimsVerified = 0;
   let claimsDropped = 0;
+  let jupiterChecked = 0;
+  let jupiterMissing = 0;
+  let jupiterDivergent = 0;
+  const jupiterNote = options.jupiter
+    ? "checked against Jupiter Price API v3. A missing mint is skipped. A gap wider than 5% is a Caution reason."
+    : "not requested";
 
   for (let i = 0; i < candidates.length; i++) {
     const candidate = candidates[i];
@@ -203,6 +217,19 @@ export async function runScan(options: RunScanOptions): Promise<ScanSummary> {
       ohlcv: slotBody(ohlcv.slots[i]),
       extraEvidenceIds: poolSource === "megafilter" ? [newPools.evidenceId] : megaEvidenceId ? [megaEvidenceId] : [],
     });
+    if (options.jupiter) {
+      await attachJupiter(options.jupiter, ledger, written, candidate.baseTokenAddress, assessment, {
+        checked() {
+          jupiterChecked += 1;
+        },
+        missing() {
+          jupiterMissing += 1;
+        },
+        divergent() {
+          jupiterDivergent += 1;
+        },
+      });
+    }
 
     const narratorInput: NarratorInput = {
       verdict: assessment.verdict,
@@ -285,6 +312,10 @@ export async function runScan(options: RunScanOptions): Promise<ScanSummary> {
     ledgerRowsTotal: await ledger.count(),
     ledgerPersistence: options.ledgerPersistence,
     memoNote: options.memoNote,
+    jupiterChecked,
+    jupiterMissing,
+    jupiterDivergent,
+    jupiterNote,
     durationMs: (options.now ?? Date.now)() - startedMs,
     scannedAt,
   };
@@ -320,6 +351,10 @@ export function formatSummary(summary: ScanSummary): string {
     `claims verified: ${summary.claimsVerified}`,
     `claims dropped: ${summary.claimsDropped}`,
     `memo note: ${summary.memoNote}`,
+    `jupiter checked: ${summary.jupiterChecked}`,
+    `jupiter missing: ${summary.jupiterMissing}`,
+    `jupiter divergent: ${summary.jupiterDivergent}`,
+    `jupiter note: ${summary.jupiterNote}`,
     `ledger rows written: ${summary.ledgerRowsWritten}`,
     `ledger rows total: ${summary.ledgerRowsTotal}`,
     summary.ledgerPersistence,
@@ -327,6 +362,53 @@ export function formatSummary(summary: ScanSummary): string {
     "Not financial advice. Tail Sentinel does not trade.",
     "Data by CoinGecko API",
   ].join("\n");
+}
+
+async function attachJupiter(
+  jupiter: (mint: string) => Promise<JupiterPriceResponse>,
+  ledger: EvidenceLedger,
+  written: Counter,
+  mint: string,
+  assessment: ReturnType<typeof assessCandidate>,
+  counts: { checked: () => void; missing: () => void; divergent: () => void },
+): Promise<void> {
+  let quote: JupiterPriceResponse;
+  try {
+    quote = await jupiter(mint);
+  } catch (err) {
+    counts.missing();
+    const message = err instanceof Error ? err.message : "Jupiter request failed";
+    console.error(`Jupiter price check failed for one token. ${message}`);
+    return;
+  }
+  counts.checked();
+  const saved = await ledger.record({
+    endpoint: JUPITER_LEDGER_ENDPOINT,
+    params: { ids: mint },
+    fetchedAt: quote.fetchedAt,
+    httpStatus: quote.status,
+    bodyJson: quote.rawText,
+  });
+  if (saved.inserted) written.count += 1;
+  assessment.evidenceIds.push(saved.record.id);
+  const hit = quote.status === 200 ? quote.byMint[mint] : null;
+  if (!hit) {
+    counts.missing();
+    return;
+  }
+  const cg = assessment.snapshot.priceUsd != null ? Number(assessment.snapshot.priceUsd) : null;
+  const reason = priceDivergenceReason({
+    coingeckoUsd: cg,
+    jupiterUsd: hit.usd,
+    evidenceId: saved.record.id,
+    jsonPath: `${mint}.usdPrice`,
+    observed: hit.raw,
+  });
+  if (!reason) return;
+  assessment.reasons.push(reason);
+  assessment.verdict = decideVerdict(assessment.reasons);
+  assessment.score = scoreFromReasons(assessment.reasons);
+  counts.divergent();
 }
 
 function toStoredCall(input: {

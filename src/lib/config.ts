@@ -26,11 +26,24 @@ export interface AppConfig {
   /** Set only when GEMINI_API_KEY is non-blank. Server-side only. */
   geminiApiKey?: string;
   geminiModel: string;
+  /** Public Solana JSON-RPC. Default is the public mainnet endpoint. */
+  solanaRpcUrl: string;
+  /** How many SPL tokens a wallet scan looks up. Default 15. */
+  walletMaxTokens: number;
+  /** Jupiter Price API v3. Default is the public lite host. */
+  jupiterPriceUrl: string;
 }
 
 const LOCAL_DATABASE_URL = "file:data/ledger.db";
 
-export function readConfig(env: Record<string, string | undefined> = process.env): AppConfig {
+const DEFAULT_SOLANA_RPC_URL = "https://api.mainnet-beta.solana.com";
+const DEFAULT_JUPITER_PRICE_URL = "https://lite-api.jup.ag/price/v3";
+
+/**
+ * Settings for the website and local commands.
+ * Does not apply the CI ledger check. The scanner uses `readConfig`, which does.
+ */
+export function readRuntimeConfig(env: Record<string, string | undefined> = process.env): AppConfig {
   const databaseUrl = blankToUndefined(env.TURSO_DATABASE_URL) ?? LOCAL_DATABASE_URL;
   const databaseAuthToken = blankToUndefined(env.TURSO_AUTH_TOKEN);
 
@@ -50,8 +63,6 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     throw new Error("GEMINI_MODEL must be a model id such as gemini-3.5-flash-lite.");
   }
 
-  assertCiLedger(env);
-
   return {
     demoApiKey: blankToUndefined(env.COINGECKO_DEMO_API_KEY),
     proApiKey: blankToUndefined(env.COINGECKO_PRO_API_KEY),
@@ -64,7 +75,15 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     databaseAuthToken,
     geminiApiKey: blankToUndefined(env.GEMINI_API_KEY),
     geminiModel,
+    solanaRpcUrl: readHttpsUrl(env, "SOLANA_RPC_URL", DEFAULT_SOLANA_RPC_URL),
+    walletMaxTokens: readOptionalInt(env, "WALLET_MAX_TOKENS", 1, 50) ?? 15,
+    jupiterPriceUrl: readHttpsUrl(env, "JUPITER_PRICE_URL", DEFAULT_JUPITER_PRICE_URL),
   };
+}
+
+export function readConfig(env: Record<string, string | undefined> = process.env): AppConfig {
+  assertCiLedger(env);
+  return readRuntimeConfig(env);
 }
 
 export function isRemoteDatabase(url: string): boolean {
@@ -101,6 +120,20 @@ function isCi(env: Record<string, string | undefined>): boolean {
 function blankToUndefined(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
   return trimmed ? trimmed : undefined;
+}
+
+function readHttpsUrl(env: Record<string, string | undefined>, name: string, fallback: string): string {
+  const raw = blankToUndefined(env[name]) ?? fallback;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error(`${name} must be an https URL.`);
+  }
+  if (parsed.protocol !== "https:") {
+    throw new Error(`${name} must be an https URL.`);
+  }
+  return raw;
 }
 
 function readOptionalInt(

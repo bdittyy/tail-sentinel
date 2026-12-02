@@ -1,4 +1,5 @@
 import { ledgerPersistenceLabel, readConfig } from "../src/lib/config.js";
+import { fetchJupiterPrices } from "../src/lib/jupiter/price.js";
 import { createCoinGeckoClient } from "../src/lib/coingecko/client.js";
 import { GeminiConfigError, writeGeminiMemo } from "../src/lib/gemini/narrator.js";
 import { loadDotEnv } from "../src/lib/env.js";
@@ -43,6 +44,7 @@ async function main(): Promise<void> {
       ledgerPersistence: ledgerPersistenceLabel(config.databaseUrl),
       memoNote,
       writeMemo: config.geminiApiKey ? (input) => writeOrTemplate(config.geminiApiKey as string, config.geminiModel, input) : undefined,
+      jupiter: (mint) => fetchJupiterPrices([mint], { url: config.jupiterPriceUrl }),
     });
     console.log(formatSummary(summary));
     await pushNewCalls(ledger, summary.scannedAt);

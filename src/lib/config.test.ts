@@ -21,6 +21,9 @@ describe("readConfig", () => {
     expect(config.databaseUrl).toBe("file:data/ledger.db");
     expect(config.databaseAuthToken).toBeUndefined();
     expect(config.minIntervalMs).toBeUndefined();
+    expect(config.solanaRpcUrl).toBe("https://api.mainnet-beta.solana.com");
+    expect(config.walletMaxTokens).toBe(15);
+    expect(config.jupiterPriceUrl).toBe("https://lite-api.jup.ag/price/v3");
   });
 
   it("treats blank keys as unset and keeps a pro key when both are present", () => {

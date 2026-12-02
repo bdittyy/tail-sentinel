@@ -5,6 +5,8 @@ import { OhlcvChart } from "../../../components/chart";
 import { Attribution, VerdictBadge } from "../../../components/chrome";
 import { ReceiptsDrawer } from "../../../components/receipts";
 import { formatAge, formatGt, formatPctChange, formatPercent, formatScore, formatUsd, formatWhen } from "../../../lib/dashboard/format";
+import { formatDivergence } from "../../../lib/jupiter/divergence";
+import { loadJupiterComparison } from "../../../lib/jupiter/price";
 import { loadBoard } from "../../../lib/dashboard/load";
 import {
   evidenceFor,
@@ -26,6 +28,11 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
   if (!call) notFound();
 
   const records = evidenceFor(call, board.evidenceById);
+  const priceCheck = await loadJupiterComparison({
+    mint: call.baseTokenAddress,
+    coingeckoPriceUsd: call.priceUsd,
+    persist: board.source === "turso",
+  });
   const reasons = parseReasons(call);
   const verification = parseVerification(call);
   const holders = topHolders(records);
@@ -75,6 +82,24 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
         <Stat label="24h volume" value={formatUsd(call.volumeH24Usd)} />
         <Stat label="Pool age" value={formatAge(created, Date.now())} />
       </dl>
+
+      <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">CoinGecko vs Jupiter</h2>
+        <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <Stat label="CoinGecko at scan" value={formatUsd(priceCheck.coingeckoPriceUsd)} />
+          <Stat label="Jupiter" value={priceCheck.jupiterPriceUsd ? formatUsd(priceCheck.jupiterPriceUsd) : "—"} />
+          <Stat label="Divergence" value={formatDivergence(priceCheck.divergencePct)} />
+        </dl>
+        {priceCheck.flagged ? (
+          <p className="mt-3 text-sm text-amber-100">Caution reason on new scans: CoinGecko and Jupiter prices diverge.</p>
+        ) : null}
+        <p className="mt-2 text-sm text-slate-400">{priceCheck.note}</p>
+        <p className="mt-2 font-mono text-xs text-slate-500">
+          Raw CoinGecko price {priceCheck.coingeckoPriceUsd ?? "—"}
+          {priceCheck.jupiterPriceUsd ? ` · raw Jupiter price ${priceCheck.jupiterPriceUsd}` : ""}
+          {priceCheck.fetchedAt ? ` · ${priceCheck.fetchedAt}` : ""}
+        </p>
+      </section>
 
       <section className="mt-8">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Memo</h2>

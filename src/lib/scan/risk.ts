@@ -194,7 +194,7 @@ export function assessCandidate(input: AssessInput): Assessment {
 
   return {
     verdict,
-    score: scoreReasons(reasons),
+    score: scoreFromReasons(reasons),
     reasons,
     snapshot: {
       priceUsd: readObserved(pool.body, attr(index, "base_token_price_usd")),
@@ -216,7 +216,7 @@ export function decideVerdict(reasons: Reason[]): Verdict {
   return "Watch";
 }
 
-function scoreReasons(reasons: Reason[]): number {
+export function scoreFromReasons(reasons: Reason[]): number {
   let score = 100;
   for (const reason of reasons) {
     if (reason.level === "avoid") score -= 40;

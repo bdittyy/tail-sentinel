@@ -107,8 +107,13 @@ Later, when the site is deployed, put the same names in the Vercel project under
 | `COINGECKO_CACHE_TTL_MS` | No. Default 0 (off). | `.env` or a GitHub Actions variable |
 | `COINGECKO_MAX_RETRIES` | No. Default 4 extra tries after a 429 or a 5xx. | `.env` or a GitHub Actions variable |
 | `SOLANA_NETWORK` | No. Default `solana`. | `.env` or a GitHub Actions variable |
+| `SOLANA_RPC_URL` | No. Default `https://api.mainnet-beta.solana.com`. The wallet page uses it for `getTokenAccountsByOwner` only. | `.env`, optional GitHub Actions variable, optional Vercel variable |
+| `WALLET_MAX_TOKENS` | No. Default 15. Range 1–50. Caps how many SPL tokens a wallet scan looks up. | `.env`, optional GitHub Actions variable, optional Vercel variable |
+| `JUPITER_PRICE_URL` | No. Default `https://lite-api.jup.ag/price/v3`. No key. The scanner and the call page use it. | `.env`, optional GitHub Actions variable, optional Vercel variable |
 
-Nothing else is read. A blank secret is the same as leaving it out: the scan still runs.
+No new secret is required. Jupiter and the public Solana RPC work with the defaults. A blank secret is the same as leaving it out: the scan still runs.
+
+For wallet verdicts on the deployed site, set `COINGECKO_PRO_API_KEY` (or the Demo key) on Vercel as well as on GitHub. The site already needs `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to store those responses. Without a CoinGecko key the wallet page still loads, shows RPC balances and Jupiter prices, and says that token info was not requested.
 
 ## How the pieces fit
 
@@ -117,6 +122,8 @@ scripts/scan.ts          the command `npm run scan`
 src/lib/coingecko/       HTTP client: keyless, Demo, or Pro, with retries and a rate gap
 src/lib/ledger/          evidence rows and call rows in SQLite or Turso
 src/lib/scan/            one cycle, the rules, the template memo, and the verifier
+src/lib/jupiter/         Jupiter Price API v3 and the divergence check
+src/lib/wallet/          read-only SPL balance scan
 src/lib/gemini/          optional Gemini memo (server only)
 src/lib/dashboard/       server-side reads for the website
 src/app/                 Next.js pages
@@ -137,6 +144,9 @@ Calls this version knows how to make:
 - `GET /onchain/networks/solana/pools/{pool}/ohlcv/minute?aggregate=5&limit=12&currency=usd&token=base` when a key is set. One hour of 5-minute candles.
 - `GET /onchain/pools/megafilter` when `COINGECKO_PRO_API_KEY` is set. Filters to Solana pools created in the last 6 hours with at least $5,000 liquidity and $10,000 of 24 hour volume. If it returns nothing or the plan refuses it, the new-pools list is used instead. The megafilter response id is stored on the call as context.
 - `GET /onchain/networks/solana/tokens/{mint}/top_holders?holders=max` when that same Pro key is set. Analyst plan and above. Holder data is in beta. A refusal skips the rest of the holder calls for that run.
+- `GET /onchain/networks/solana/tokens/{mint}/pools` from the wallet page, when a Demo or Analyst key is set. The first pool in that list is passed through the same risk rules. The raw response is stored in the ledger.
+
+Jupiter is separate from CoinGecko. Each new scan calls `GET https://lite-api.jup.ag/price/v3?ids={mint}` with no key, stores that JSON in the ledger, and compares `usdPrice` with the CoinGecko pool price. A gap wider than 5% adds a Caution reason. If Jupiter has no price for the mint, the call is still saved.
 
 Failed requests (429 and 5xx) are retried with a pause. Other errors are stored when CoinGecko sent a body, then the scan moves on. One bad token does not cancel the run. A failure of the new-pools call does cancel it, because there is nothing to inspect.
 
@@ -156,7 +166,9 @@ Data by CoinGecko API. On-chain pool and token data is indexed by GeckoTerminal.
 
 Solana is the chain being scanned. CoinGecko's network id for it is `solana`. Each call is a Solana DEX pool: a pool address plus the base token's mint address. Token info, top holders, trades, and candles are looked up by that mint or that pool address.
 
-This version only reads public market data. It does not send a transaction, connect a wallet, or sign anything. A later version is planned to scan a wallet in read-only mode and to compare a Jupiter quote with the CoinGecko price. Neither of those will send a trade.
+The wallet page (`/wallet`) reads SPL token balances with `getTokenAccountsByOwner` on a public RPC (`SOLANA_RPC_URL`). Phantom can be connected through `@solana/wallet-adapter`. The adapter is used only to read `publicKey`. The page does not request a signature and does not send a transaction. Paste an address if Phantom is not installed. The scan looks up at most `WALLET_MAX_TOKENS` mints (default 15).
+
+This project does not send a trade.
 
 ## If a scan fails
 
@@ -169,4 +181,4 @@ This version only reads public market data. It does not send a transaction, conn
 
 ## What this is not
 
-Tail Sentinel does not place trades and does not emit buy or sell signals. The only verdicts are Watch, Caution, and Avoid. The 1h, 6h, and 24h grades are not computed yet. When that page exists, its numbers will be counts from these rows and nothing filled in by hand.
+Tail Sentinel does not place trades and does not emit buy or sell signals. The only verdicts are Watch, Caution, and Avoid. The track record page counts grades that the scheduled job stored. It does not fill numbers in by hand. A wallet verdict is the same kind of call: Watch, Caution, or Avoid, and only after a real CoinGecko response. Without that response the page says the token was not graded.

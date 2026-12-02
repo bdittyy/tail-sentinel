@@ -107,6 +107,9 @@ function memoryLedger() {
     async listCallsAt(scannedAt: string) {
       return calls.filter((call) => call.scannedAt === scannedAt);
     },
+    async latestEvidence() {
+      return null;
+    },
     close() {},
   };
   return { ledger, rows, calls };
@@ -285,5 +288,65 @@ describe("runScan", () => {
       }),
     ).rejects.toThrow(/Gemini config error/);
     expect(calls).toHaveLength(0);
+  });
+
+  it("stores the Jupiter response and flags a price gap wider than 5 percent", async () => {
+    const body = poolList("MINT1", "POOL1");
+    (body.data[0]?.attributes as { base_token_price_usd?: string }).base_token_price_usd = "1.00";
+    const { client } = fakeClient("keyless", (endpoint) => {
+      if (endpoint === newPoolsPath("solana")) return result(endpoint, body);
+      throw new Error(`unexpected call ${endpoint}`);
+    });
+    const saved = memoryLedger();
+    const summary = await runScan({
+      client,
+      ledger: saved.ledger,
+      network: "solana",
+      maxCandidates: 1,
+      ledgerPersistence: "local file",
+      memoNote: "test",
+      now: () => 0,
+      jupiter: async () => ({
+        rawText: '{"MINT1":{"usdPrice":1.2}}',
+        status: 200,
+        fetchedAt: "2026-12-02T20:00:01.000Z",
+        byMint: { MINT1: { usd: 1.2, raw: "1.2" } },
+      }),
+    });
+    expect(summary.jupiterChecked).toBe(1);
+    expect(summary.jupiterDivergent).toBe(1);
+    expect(saved.rows.some((row) => row.endpoint === "/jupiter/price/v3")).toBe(true);
+    const reasons = JSON.parse(saved.calls[0]?.reasonsJson ?? "[]") as { code: string; message: string }[];
+    const divergence = reasons.find((reason) => reason.code === "price_divergence");
+    expect(divergence?.message).toBe("CoinGecko and Jupiter prices diverge.");
+    expect(divergence?.message).not.toMatch(/\d/);
+  });
+
+  it("keeps going when Jupiter has no price for the mint", async () => {
+    const { client } = fakeClient("keyless", (endpoint) => {
+      if (endpoint === newPoolsPath("solana")) return result(endpoint, poolList("MINT1", "POOL1"));
+      throw new Error(`unexpected call ${endpoint}`);
+    });
+    const saved = memoryLedger();
+    const summary = await runScan({
+      client,
+      ledger: saved.ledger,
+      network: "solana",
+      maxCandidates: 1,
+      ledgerPersistence: "local file",
+      memoNote: "test",
+      now: () => 0,
+      jupiter: async () => ({
+        rawText: "{}",
+        status: 200,
+        fetchedAt: "2026-12-02T20:00:01.000Z",
+        byMint: { MINT1: null },
+      }),
+    });
+    expect(summary.jupiterMissing).toBe(1);
+    expect(summary.jupiterDivergent).toBe(0);
+    expect(summary.callsWritten).toBe(1);
+    const reasons = JSON.parse(saved.calls[0]?.reasonsJson ?? "[]") as { code: string }[];
+    expect(reasons.some((reason) => reason.code === "price_divergence")).toBe(false);
   });
 });
