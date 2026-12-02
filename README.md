@@ -1,8 +1,8 @@
 # Tail Sentinel
 
-An always-on scout for brand-new Solana pools. It pulls onchain data from the CoinGecko API, saves every response in an evidence ledger, and (in later steps) writes a memo where each number has to match that saved response. It re-checks its own calls afterward and publishes the track record.
+An always-on scout for brand-new Solana pools. It pulls onchain data from the CoinGecko API, saves every response in an evidence ledger, and writes a Watch, Caution, or Avoid call whose memo keeps only numbers that match a saved response. It will re-check those calls at 1 hour, 6 hours, and 24 hours once that grader exists. The price and liquidity from each call are already stored for that check.
 
-This repository is the foundation: the scanner, the ledger, and a schedule. It does not trade, and it does not tell you to buy or sell.
+It does not trade, and it does not tell you to buy or sell. A verdict is not a claim that a token is safe.
 
 **Data by CoinGecko API**
 
@@ -14,12 +14,13 @@ Built from scratch for the CoinGecko Long Tail hackathon (December 2026). It is 
 
 One command asks CoinGecko for the latest Solana pools and stores the raw response.
 
-- No API key: the public keyless API is used. New pools work. Token info, megafilter, and top holders are skipped, because CoinGecko refuses them without a key (token info) or without an Analyst plan (megafilter and top holders).
-- Demo key: token info is fetched for each selected pool's base token.
+- No API key: the public keyless API is used. New pools work. Token info, trades, OHLCV, megafilter, and top holders are skipped. CoinGecko returns 401 for those without a key (token info, trades, OHLCV) or without an Analyst plan (megafilter and top holders). Each pool is still graded from the pool list. Missing security data is called unverifiable, and the verdict stays Caution rather than Watch.
+- Demo key: token info, recent trades, and 5-minute OHLCV are fetched for each selected pool.
 - Analyst / Pro key: megafilter chooses the candidates when it returns pools, and top holders are fetched too.
 - Every response is a row in the ledger: endpoint, query, time, HTTP status, raw JSON, and a sha256. The same response is not stored twice.
+- Each graded pool is a `calls` row: verdict, reasons, price, liquidity, volume, the evidence ids, and the times the call should be re-checked (1h, 6h, 24h). The memo is either Gemini or the rule template. Sentences whose numbers are not in the ledger are dropped.
 
-Verdicts (Watch / Caution / Avoid), the memo verifier, the website, and Telegram come later. Nothing here places an order.
+The website, Telegram, and the outcome grader come later. Nothing here places an order.
 
 ## Setup
 
@@ -40,7 +41,7 @@ npm test
 npm run scan
 ```
 
-Leave `.env` as copied to run with no key. The scan prints a short summary. A good run says `pools found:` is more than 0 and `ledger rows written:` is at least 1.
+Leave `.env` as copied to run with no key. The scan prints a short summary. A good run says `pools found:` is more than 0, `calls written:` is at least 1, and `ledger rows written:` is at least 1. A keyless run cannot reach Watch, because mint and freeze authority were not checked. Very thin liquidity can still come back Avoid.
 
 The ledger file is `data/ledger.db`. It stays on this computer. It is listed in `.gitignore`, so `git status` will not show it and it will not be committed.
 
@@ -52,9 +53,14 @@ npm test
 
 ## Schedule
 
-GitHub Actions runs `npm run scan` every 15 minutes (`.github/workflows/scan.yml`). You can also run it by hand from the Actions tab with "Run workflow". GitHub only runs that timer from the default branch (`main`), so it starts after this workflow is merged. Until then, `npm run scan` on your machine is the run that fills the ledger.
+Two workflows are checked in:
 
-With no secrets, that job uses the keyless API. The database it writes lives only on the temporary runner and is deleted when the job finishes. The summary says so. To keep rows from one run to the next, create a free Turso database and add the two secrets in the next section. The scanner uses `@libsql/client`, so the same code talks to the local file or to Turso.
+- **Test** (`.github/workflows/test.yml`) runs on every push to `main` and on pull requests. It does not call CoinGecko. A push therefore does not run a scan, and the scan job is not listed on that push.
+- **Scan** (`.github/workflows/scan.yml`) runs every 15 minutes, and when you start it by hand. GitHub only runs that timer from the default branch (`main`).
+
+To run a scan before the next quarter-hour: open the repository on GitHub, choose **Actions**, choose **Scan**, then **Run workflow**. You can type a candidate cap or leave it blank. The job prints whether each secret is set or missing, without printing the secret, then runs `npm run scan`. With the Analyst key and the Turso secrets set, that run uses the full data path and keeps the rows.
+
+With no secrets, the job uses the keyless API. The database it writes lives only on the temporary runner and is deleted when the job finishes. The summary says so. To keep rows from one run to the next, set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. The scanner uses `@libsql/client`, so the same code talks to the local file or to Turso.
 
 If GitHub emails you that Actions minutes are running low, open `.github/workflows/scan.yml` and change `*/15 * * * *` to `*/30 * * * *`.
 
@@ -66,8 +72,10 @@ Later, when the site is deployed, put the same names in the Vercel project under
 
 | Variable | Needed now? | Where |
 | --- | --- | --- |
-| `COINGECKO_PRO_API_KEY` | No. Add it for token info, megafilter, and top holders. This is the Analyst key from https://tally.so/r/4arjxO | `.env` on your machine, GitHub Actions secret, later Vercel |
-| `COINGECKO_DEMO_API_KEY` | No. Used only when the Pro key is blank. Unlocks token info. | Same three places |
+| `COINGECKO_PRO_API_KEY` | No for a local keyless scan. Set on GitHub so the schedule can call token info, trades, OHLCV, megafilter, and top holders. This is the Analyst key from https://tally.so/r/4arjxO | `.env` on your machine, GitHub Actions secret, later Vercel |
+| `COINGECKO_DEMO_API_KEY` | No. Used only when the Pro key is blank. Unlocks token info, trades, and OHLCV. | Same three places |
+| `GEMINI_API_KEY` | No. When it is set, each call gets a Gemini memo (`gemini-2.5-flash`). When it is blank, the rule template is used. The key stays on the server. | `.env`, GitHub Actions secret, later Vercel (not `NEXT_PUBLIC_`) |
+| `GEMINI_MODEL` | No. Default `gemini-2.5-flash`. | `.env` or the workflow, which already sets this |
 | `TURSO_DATABASE_URL` | No for a local scan. Required if the scheduled job should keep history. Looks like `libsql://your-db-your-org.turso.io` | `.env`, GitHub Actions secret, later Vercel |
 | `TURSO_AUTH_TOKEN` | Required together with the URL. Turso shows it when you create the database. | `.env`, GitHub Actions secret, later Vercel |
 | `SCAN_MAX_CANDIDATES` | No. Default 5. Allowed range 1–20. | `.env` or a GitHub Actions variable |
@@ -83,12 +91,13 @@ Nothing else is read. A blank secret is the same as leaving it out: the scan sti
 ```
 scripts/scan.ts          the command `npm run scan`
 src/lib/coingecko/       HTTP client: keyless, Demo, or Pro, with retries and a rate gap
-src/lib/ledger/          evidence rows in SQLite or Turso
-src/lib/scan/            one cycle: pools, then token info, then top holders
+src/lib/ledger/          evidence rows and call rows in SQLite or Turso
+src/lib/scan/            one cycle, the rules, the template memo, and the verifier
+src/lib/gemini/          optional Gemini memo (server only)
 src/lib/config.ts        reads environment variables (server only)
 ```
 
-A Next.js app can be added beside this without moving the scanner. Put pages in `app/` and import server code from `src/lib`. The path alias `@/*` already points at `src/*`. Do not import `src/lib/config.ts` or the CoinGecko client from a Client Component. That is the rule that keeps the API key off the website.
+A Next.js app can be added beside this without moving the scanner. Put pages in `app/` and import server code from `src/lib`. The path alias `@/*` already points at `src/*`. Do not import `src/lib/config.ts`, the CoinGecko client, or the Gemini narrator from a Client Component. That is the rule that keeps both keys off the website.
 
 ## How CoinGecko API is used
 
@@ -98,24 +107,34 @@ Calls this version knows how to make:
 
 - `GET /onchain/networks/solana/new_pools` on every run. Works with no key. Pools created in the past 48 hours, 20 per page, with the base token, quote token, and DEX included.
 - `GET /onchain/networks/solana/tokens/{mint}/info` for each selected base token when a Demo or Analyst key is set. This is the token security and holder metadata (GT score, mint and freeze authority, holder counts). The public API returns 401 for it with no key, and the scanner does not keep calling it after that.
-- `GET /onchain/pools/megafilter` when `COINGECKO_PRO_API_KEY` is set. Filters to Solana pools created in the last 6 hours with at least $5,000 liquidity and $10,000 of 24 hour volume. If it returns nothing or the plan refuses it, the new-pools list is used instead.
-- `GET /onchain/networks/solana/tokens/{mint}/top_holders?holders=max` when that same Pro key is set. Analyst plan and above. A refusal skips the rest of the holder calls for that run.
+- `GET /onchain/networks/solana/pools/{pool}/trades` when a key is set. Recent trades. The request does not send `per_page`, because that parameter is Analyst-only; the default response is the recent trade list.
+- `GET /onchain/networks/solana/pools/{pool}/ohlcv/minute?aggregate=5&limit=12&currency=usd&token=base` when a key is set. One hour of 5-minute candles.
+- `GET /onchain/pools/megafilter` when `COINGECKO_PRO_API_KEY` is set. Filters to Solana pools created in the last 6 hours with at least $5,000 liquidity and $10,000 of 24 hour volume. If it returns nothing or the plan refuses it, the new-pools list is used instead. The megafilter response id is stored on the call as context.
+- `GET /onchain/networks/solana/tokens/{mint}/top_holders?holders=max` when that same Pro key is set. Analyst plan and above. Holder data is in beta. A refusal skips the rest of the holder calls for that run.
 
 Failed requests (429 and 5xx) are retried with a pause. Other errors are stored when CoinGecko sent a body, then the scan moves on. One bad token does not cancel the run. A failure of the new-pools call does cancel it, because there is nothing to inspect.
 
-The ledger is the record those later checks will trust. A number that is not in a stored response will be dropped. This version does not write the memo yet. It only collects the responses.
+## What a call means
+
+Rules in `src/lib/scan/risk.ts` read only fields from those responses. Examples: mint or freeze authority still enabled, very thin liquidity, a pool created in the last 30 minutes, a sharp price change on a thin book, concentrated holder distribution, elevated developer holding, one-sided trades, a candle window that drops by half. Holder distribution includes pool and exchange wallets, and the reason says so.
+
+CoinGecko's honeypot field is `unknown` on Solana. Holder counts and the top-holder list are in beta. Those are stored as unverifiable. They are never turned into "not a honeypot" or "safe".
+
+The verdict is Avoid when a hard rule trips, Caution when a medium rule trips or when mint and freeze authority could not be checked, and Watch only when those authorities came back clear and no medium rule tripped. Watch still carries the unverifiable honeypot note.
+
+The memo is a list of sentences. Each sentence that states a figure names the ledger row and the JSON path. The verifier drops the sentence when the value is not at that path, when any other number in the sentence is absent from that raw response, when the sentence says the token is safe, or when it names a different verdict. Gemini (`GEMINI_API_KEY`, model `gemini-2.5-flash`) writes the sentences when the key is set. If the key is missing or the request fails, the same sentences are filled from the rules. The published memo always starts with the rule verdict and "Not financial advice."
 
 Data by CoinGecko API. On-chain pool and token data is indexed by GeckoTerminal.
 
 ## How Solana is used
 
-Solana is the chain being scanned. CoinGecko's network id for it is `solana`. Each row is a Solana DEX pool: a pool address plus the base token's mint address. Token info and top holders are looked up by that mint.
+Solana is the chain being scanned. CoinGecko's network id for it is `solana`. Each call is a Solana DEX pool: a pool address plus the base token's mint address. Token info, top holders, trades, and candles are looked up by that mint or that pool address.
 
 This version only reads public market data. It does not send a transaction, connect a wallet, or sign anything. A later version is planned to scan a wallet in read-only mode and to compare a Jupiter quote with the CoinGecko price. Neither of those will send a trade.
 
 ## If a scan fails
 
-- The summary says the tier is `keyless` and pools were found: you are done for this step. Add a key later when you want token info.
+- The summary says the tier is `keyless` and calls were written: that run is complete. Add the Analyst key when you want token info, trades, candles, megafilter, and top holders.
 - `429` after several retries: the public API is busy. Wait a minute and run `npm run scan` again. The client already pauses between calls.
 - `401` on the first call, and you did set a key: the key was rejected. Check that the Analyst key is in `COINGECKO_PRO_API_KEY` and the Demo key is in `COINGECKO_DEMO_API_KEY`, with no quotes and no spaces inside the value. Do not paste the key into an issue or a chat.
 - `TURSO_AUTH_TOKEN is required`: you set the database URL but not the token. Set both, or clear both to use the local file.
@@ -123,4 +142,4 @@ This version only reads public market data. It does not send a transaction, conn
 
 ## What this is not
 
-Tail Sentinel does not place trades and will not emit buy or sell signals. The only verdicts it will grow into are Watch, Caution, and Avoid. Track-record numbers, when that page exists, will be counts from this ledger and nothing filled in by hand.
+Tail Sentinel does not place trades and does not emit buy or sell signals. The only verdicts are Watch, Caution, and Avoid. The 1h, 6h, and 24h grades are not computed yet. When that page exists, its numbers will be counts from these rows and nothing filled in by hand.

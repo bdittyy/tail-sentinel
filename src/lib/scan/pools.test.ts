@@ -57,6 +57,7 @@ describe("parsePoolList", () => {
       quoteTokenAddress: "So11111111111111111111111111111111111111112",
       reserveInUsd: "12000.5",
       dexId: "raydium",
+      sourceIndex: 0,
     });
     expect(pools[1]?.reserveInUsd).toBe("50");
     expect(pools[2]).toMatchObject({

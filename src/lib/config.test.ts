@@ -16,6 +16,8 @@ describe("readConfig", () => {
     expect(config.cacheTtlMs).toBe(0);
     expect(config.maxRetries).toBe(4);
     expect(config.solanaNetwork).toBe("solana");
+    expect(config.geminiApiKey).toBeUndefined();
+    expect(config.geminiModel).toBe("gemini-2.5-flash");
     expect(config.databaseUrl).toBe("file:data/ledger.db");
     expect(config.databaseAuthToken).toBeUndefined();
     expect(config.minIntervalMs).toBeUndefined();

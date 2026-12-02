@@ -1,0 +1,135 @@
+{
+  "data": [
+    {
+      "id": "solana_BoZzzXv9r72VHXQmkLjXFNZBy3CqtCmn2ERv1o2Qwtid",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0000317965142786543965062149887938418010908226197162304825123492975",
+        "base_token_price_native_currency": "0.000000497536067110116",
+        "quote_token_price_usd": "72.682995066296552486382820787963448396186506075",
+        "quote_token_price_native_currency": "1.0",
+        "base_token_price_quote_token": "0.0000004975360671",
+        "quote_token_price_base_token": "2009904.53980229",
+        "address": "BoZzzXv9r72VHXQmkLjXFNZBy3CqtCmn2ERv1o2Qwtid",
+        "name": "BONO / SOL",
+        "pool_created_at": "2026-12-02T20:43:10Z",
+        "fdv_usd": null,
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "9.434",
+          "m15": "9.434",
+          "m30": "9.434",
+          "h1": "9.434",
+          "h6": "9.434",
+          "h24": "9.434"
+        },
+        "transactions": {
+          "m5": {
+            "buys": 56,
+            "sells": 48,
+            "buyers": 54,
+            "sellers": 38,
+            "unique_traders": 67
+          },
+          "m15": {
+            "buys": 56,
+            "sells": 48,
+            "buyers": 54,
+            "sellers": 38,
+            "unique_traders": 67
+          },
+          "m30": {
+            "buys": 56,
+            "sells": 48,
+            "buyers": 54,
+            "sellers": 38,
+            "unique_traders": 67
+          },
+          "h1": {
+            "buys": 56,
+            "sells": 48,
+            "buyers": 54,
+            "sellers": 38,
+            "unique_traders": 67
+          },
+          "h6": {
+            "buys": 56,
+            "sells": 48,
+            "buyers": 54,
+            "sellers": 38,
+            "unique_traders": 67
+          },
+          "h24": {
+            "buys": 56,
+            "sells": 48,
+            "buyers": 54,
+            "sellers": 38,
+            "unique_traders": 67
+          }
+        },
+        "volume_usd": {
+          "m5": "3465.0950594829",
+          "m15": "3465.0950594829",
+          "m30": "3465.0950594829",
+          "h1": "3465.0950594829",
+          "h6": "3465.0950594829",
+          "h24": "3465.0950594829"
+        },
+        "reserve_in_usd": "12532.1107"
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "solana_2uYrsQgW7nf88zkex8gPWkm9EDnfGFdZkCG4Kmhipump",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "solana_So11111111111111111111111111111111111111112",
+            "type": "token"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "pumpswap",
+            "type": "dex"
+          }
+        }
+      }
+    }
+  ],
+  "included": [
+    {
+      "id": "solana_So11111111111111111111111111111111111111112",
+      "type": "token",
+      "attributes": {
+        "address": "So11111111111111111111111111111111111111112",
+        "name": "Wrapped SOL",
+        "symbol": "SOL",
+        "decimals": 9,
+        "image_url": "https://coin-images.coingecko.com/coins/images/21629/large/solana.jpg?1696520989",
+        "coingecko_coin_id": "wrapped-solana"
+      }
+    },
+    {
+      "id": "pumpswap",
+      "type": "dex",
+      "attributes": {
+        "name": "PumpSwap"
+      }
+    },
+    {
+      "id": "solana_2uYrsQgW7nf88zkex8gPWkm9EDnfGFdZkCG4Kmhipump",
+      "type": "token",
+      "attributes": {
+        "address": "2uYrsQgW7nf88zkex8gPWkm9EDnfGFdZkCG4Kmhipump",
+        "name": "Bonocoin",
+        "symbol": "BONO",
+        "decimals": 6,
+        "image_url": null,
+        "coingecko_coin_id": null
+      }
+    }
+  ]
+}

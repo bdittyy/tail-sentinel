@@ -1,57 +1,43 @@
-# Runs one Tail Sentinel scan on a schedule.
+# One Tail Sentinel scan.
 #
-# Secrets are optional. When they are missing, GitHub passes an empty string
-# and the scanner uses the public keyless CoinGecko API. That is safe: no key
-# is required, and the job does not fail just because setup is unfinished.
+# This workflow does not run on push. A push to main only runs the test
+# workflow, which is why a merge shows the scan job as absent rather than
+# skipped. The scan runs on the 15-minute schedule and when you start it
+# by hand: Actions → Scan → Run workflow.
 #
-# The ledger is a local SQLite file inside the runner unless TURSO_DATABASE_URL
-# and TURSO_AUTH_TOKEN are set. The runner disk is thrown away at the end of
+# Secrets are optional. When one is missing, GitHub passes an empty string
+# and the scanner uses the public keyless API for the calls that allow it.
+# Analyst calls (megafilter, top holders) and keyed calls (token info,
+# trades, OHLCV) are skipped until the matching key is present.
+#
+# The ledger is a file on the runner unless TURSO_DATABASE_URL and
+# TURSO_AUTH_TOKEN are set. The runner disk is thrown away at the end of
 # the job, so rows only accumulate across runs when Turso is configured.
 
 name: Scan
 
 on:
   schedule:
-    # Every 15 minutes. One keyless run is a single new-pools request.
-    # Widen this to */30 if GitHub warns about Actions minutes.
+    # Every 15 minutes. Widen this to */30 if GitHub warns about Actions minutes.
     - cron: "*/15 * * * *"
   workflow_dispatch:
-  push:
-    branches: [main]
-  pull_request:
+    inputs:
+      max_candidates:
+        description: "How many pools to grade (1-20). Leave blank to use the default of 5."
+        required: false
+        type: string
 
 concurrency:
-  group: tail-sentinel-${{ github.workflow }}-${{ github.event_name }}
+  group: tail-sentinel-scan
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  test:
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install
-        run: npm ci
-
-      - name: Typecheck and test
-        run: npm run typecheck && npm test
-
   scan:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -65,15 +51,39 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Run one scan
+      - name: Confirm which secrets are present
         env:
-          # Empty when the secret has not been created yet. The scanner treats
-          # a blank value as "no key" and calls the public API.
           COINGECKO_PRO_API_KEY: ${{ secrets.COINGECKO_PRO_API_KEY }}
           COINGECKO_DEMO_API_KEY: ${{ secrets.COINGECKO_DEMO_API_KEY }}
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
-          SCAN_MAX_CANDIDATES: ${{ vars.SCAN_MAX_CANDIDATES }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          const names = [
+            "COINGECKO_PRO_API_KEY",
+            "COINGECKO_DEMO_API_KEY",
+            "TURSO_DATABASE_URL",
+            "TURSO_AUTH_TOKEN",
+            "GEMINI_API_KEY",
+          ];
+          for (const name of names) {
+            const value = process.env[name];
+            console.log(`${name}: ${value && value.trim() ? "set" : "missing"}`);
+          }
+          NODE
+
+      - name: Run one scan
+        env:
+          # Empty when the secret has not been created yet. The scanner treats
+          # a blank value as "no key" and skips the calls that need one.
+          COINGECKO_PRO_API_KEY: ${{ secrets.COINGECKO_PRO_API_KEY }}
+          COINGECKO_DEMO_API_KEY: ${{ secrets.COINGECKO_DEMO_API_KEY }}
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-2.5-flash
+          SCAN_MAX_CANDIDATES: ${{ github.event.inputs.max_candidates || vars.SCAN_MAX_CANDIDATES }}
           COINGECKO_MIN_INTERVAL_MS: ${{ vars.COINGECKO_MIN_INTERVAL_MS }}
           COINGECKO_CACHE_TTL_MS: ${{ vars.COINGECKO_CACHE_TTL_MS }}
           COINGECKO_MAX_RETRIES: ${{ vars.COINGECKO_MAX_RETRIES }}

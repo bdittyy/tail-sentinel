@@ -41,10 +41,41 @@ export interface EvidenceWrite {
   inserted: boolean;
 }
 
+/**
+ * One graded pool. The snapshot is what a later 1h / 6h / 24h check will compare.
+ * `verdict` is only Watch, Caution, or Avoid. The memo is already verification-filtered.
+ */
+export interface StoredCall {
+  id: string;
+  scannedAt: string;
+  network: string;
+  poolAddress: string;
+  baseTokenAddress: string;
+  baseTokenSymbol: string | null;
+  poolName: string | null;
+  verdict: string;
+  score: number;
+  reasonsJson: string;
+  priceUsd: string | null;
+  reserveInUsd: string | null;
+  fdvUsd: string | null;
+  volumeH24Usd: string | null;
+  evidenceIdsJson: string;
+  gradeDue1h: string;
+  gradeDue6h: string;
+  gradeDue24h: string;
+  memoText: string;
+  memoSource: string;
+  verificationJson: string;
+}
+
 export interface EvidenceLedger {
   record(input: EvidenceInput): Promise<EvidenceWrite>;
   getById(id: string): Promise<EvidenceRecord | null>;
   count(): Promise<number>;
+  saveCall(input: StoredCall): Promise<{ inserted: boolean }>;
+  getCall(id: string): Promise<StoredCall | null>;
+  countCalls(): Promise<number>;
   close(): void;
 }
 
@@ -66,6 +97,31 @@ CREATE TABLE IF NOT EXISTS evidence (
 CREATE INDEX IF NOT EXISTS idx_evidence_fetched_at ON evidence (fetched_at);
 CREATE INDEX IF NOT EXISTS idx_evidence_content_hash ON evidence (content_hash);
 CREATE INDEX IF NOT EXISTS idx_evidence_endpoint ON evidence (endpoint);
+CREATE TABLE IF NOT EXISTS calls (
+  id TEXT PRIMARY KEY,
+  scanned_at TEXT NOT NULL,
+  network TEXT NOT NULL,
+  pool_address TEXT NOT NULL,
+  base_token_address TEXT NOT NULL,
+  base_token_symbol TEXT,
+  pool_name TEXT,
+  verdict TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  reasons_json TEXT NOT NULL,
+  price_usd TEXT,
+  reserve_in_usd TEXT,
+  fdv_usd TEXT,
+  volume_h24_usd TEXT,
+  evidence_ids_json TEXT NOT NULL,
+  grade_due_1h TEXT NOT NULL,
+  grade_due_6h TEXT NOT NULL,
+  grade_due_24h TEXT NOT NULL,
+  memo_text TEXT NOT NULL,
+  memo_source TEXT NOT NULL,
+  verification_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_calls_scanned_at ON calls (scanned_at);
+CREATE INDEX IF NOT EXISTS idx_calls_grade_due_1h ON calls (grade_due_1h);
 `;
 
 export async function openLedger(options: OpenLedgerOptions): Promise<EvidenceLedger> {
@@ -108,6 +164,46 @@ export async function openLedger(options: OpenLedgerOptions): Promise<EvidenceLe
       const result = await db.execute("SELECT COUNT(*) AS n FROM evidence");
       return Number(result.rows[0]?.n ?? 0);
     },
+    async saveCall(input) {
+      const result = await db.execute({
+        sql: `INSERT OR IGNORE INTO calls (
+          id, scanned_at, network, pool_address, base_token_address, base_token_symbol, pool_name,
+          verdict, score, reasons_json, price_usd, reserve_in_usd, fdv_usd, volume_h24_usd,
+          evidence_ids_json, grade_due_1h, grade_due_6h, grade_due_24h, memo_text, memo_source, verification_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          input.id,
+          input.scannedAt,
+          input.network,
+          input.poolAddress,
+          input.baseTokenAddress,
+          input.baseTokenSymbol,
+          input.poolName,
+          input.verdict,
+          input.score,
+          input.reasonsJson,
+          input.priceUsd,
+          input.reserveInUsd,
+          input.fdvUsd,
+          input.volumeH24Usd,
+          input.evidenceIdsJson,
+          input.gradeDue1h,
+          input.gradeDue6h,
+          input.gradeDue24h,
+          input.memoText,
+          input.memoSource,
+          input.verificationJson,
+        ],
+      });
+      return { inserted: Number(result.rowsAffected) > 0 };
+    },
+    getCall(id) {
+      return readCall(db, id);
+    },
+    async countCalls() {
+      const result = await db.execute("SELECT COUNT(*) AS n FROM calls");
+      return Number(result.rows[0]?.n ?? 0);
+    },
     close() {
       if (closed) return;
       closed = true;
@@ -136,6 +232,41 @@ export function evidenceId(parts: {
 
 export function sha256(text: string): string {
   return createHash("sha256").update(text).digest("hex");
+}
+
+async function readCall(db: Client, id: string): Promise<StoredCall | null> {
+  const result = await db.execute({
+    sql: `SELECT id, scanned_at, network, pool_address, base_token_address, base_token_symbol, pool_name,
+            verdict, score, reasons_json, price_usd, reserve_in_usd, fdv_usd, volume_h24_usd,
+            evidence_ids_json, grade_due_1h, grade_due_6h, grade_due_24h, memo_text, memo_source, verification_json
+          FROM calls WHERE id = ?`,
+    args: [id],
+  });
+  const row = result.rows[0];
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    scannedAt: String(row.scanned_at),
+    network: String(row.network),
+    poolAddress: String(row.pool_address),
+    baseTokenAddress: String(row.base_token_address),
+    baseTokenSymbol: row.base_token_symbol == null ? null : String(row.base_token_symbol),
+    poolName: row.pool_name == null ? null : String(row.pool_name),
+    verdict: String(row.verdict),
+    score: Number(row.score),
+    reasonsJson: String(row.reasons_json),
+    priceUsd: row.price_usd == null ? null : String(row.price_usd),
+    reserveInUsd: row.reserve_in_usd == null ? null : String(row.reserve_in_usd),
+    fdvUsd: row.fdv_usd == null ? null : String(row.fdv_usd),
+    volumeH24Usd: row.volume_h24_usd == null ? null : String(row.volume_h24_usd),
+    evidenceIdsJson: String(row.evidence_ids_json),
+    gradeDue1h: String(row.grade_due_1h),
+    gradeDue6h: String(row.grade_due_6h),
+    gradeDue24h: String(row.grade_due_24h),
+    memoText: String(row.memo_text),
+    memoSource: String(row.memo_source),
+    verificationJson: String(row.verification_json),
+  };
 }
 
 async function readById(db: Client, id: string): Promise<EvidenceRecord | null> {

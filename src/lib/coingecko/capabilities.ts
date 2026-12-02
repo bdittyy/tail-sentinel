@@ -14,17 +14,27 @@ export type CoinGeckoTier = "keyless" | "demo" | "pro";
  */
 export interface Capabilities {
   tier: CoinGeckoTier;
+  /** Token info. A live keyless call returns 401. */
   tokenInfo: boolean;
+  /** Megafilter. Analyst plan and above. */
   megafilter: boolean;
+  /** Top holders. Analyst plan and above, and the data is in beta. */
   topHolders: boolean;
+  /** Pool trades. A live keyless call returns 401. `per_page` is Analyst-only, so it is not sent. */
+  trades: boolean;
+  /** Pool OHLCV. A live keyless call returns 401. */
+  ohlcv: boolean;
 }
 
 export function capabilitiesForTier(tier: CoinGeckoTier): Capabilities {
+  const keyed = tier === "demo" || tier === "pro";
   return {
     tier,
-    tokenInfo: tier === "demo" || tier === "pro",
+    tokenInfo: keyed,
     megafilter: tier === "pro",
     topHolders: tier === "pro",
+    trades: keyed,
+    ohlcv: keyed,
   };
 }
 

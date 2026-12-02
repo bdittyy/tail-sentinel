@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { capabilitiesForTier, type CoinGeckoTier } from "../coingecko/capabilities.js";
 import { CoinGeckoRequestError, type CoinGeckoClient, type CoinGeckoResult, type QueryParams } from "../coingecko/client.js";
-import type { EvidenceInput, EvidenceLedger } from "../ledger/ledger.js";
-import { MEGAFILTER_PATH, newPoolsPath, tokenInfoPath, topHoldersPath } from "../coingecko/paths.js";
+import type { EvidenceInput, EvidenceLedger, EvidenceRecord, StoredCall } from "../ledger/ledger.js";
+import { MEGAFILTER_PATH, newPoolsPath, poolOhlcvPath, poolTradesPath, tokenInfoPath, topHoldersPath } from "../coingecko/paths.js";
 import { formatSummary, runScan } from "./run-scan.js";
 
 function poolList(mint: string, pool: string) {
@@ -70,31 +70,42 @@ function fakeClient(tier: CoinGeckoTier, respond: (endpoint: string) => CoinGeck
 
 function memoryLedger() {
   const rows: EvidenceInput[] = [];
+  const byId = new Map<string, EvidenceRecord>();
+  const calls: StoredCall[] = [];
   const ledger: EvidenceLedger = {
     async record(input) {
       rows.push(input);
-      return {
-        inserted: true,
-        record: {
-          id: String(rows.length),
-          contentHash: "hash",
-          endpoint: input.endpoint,
-          params: input.params,
-          fetchedAt: input.fetchedAt,
-          httpStatus: input.httpStatus,
-          bodyJson: input.bodyJson,
-        },
+      const record: EvidenceRecord = {
+        id: String(rows.length),
+        contentHash: "hash",
+        endpoint: input.endpoint,
+        params: input.params,
+        fetchedAt: input.fetchedAt,
+        httpStatus: input.httpStatus,
+        bodyJson: input.bodyJson,
       };
+      byId.set(record.id, record);
+      return { inserted: true, record };
     },
-    async getById() {
-      return null;
+    async getById(id) {
+      return byId.get(id) ?? null;
     },
     async count() {
       return rows.length;
     },
+    async saveCall(input) {
+      calls.push(input);
+      return { inserted: true };
+    },
+    async getCall(id) {
+      return calls.find((call) => call.id === id) ?? null;
+    },
+    async countCalls() {
+      return calls.length;
+    },
     close() {},
   };
-  return { ledger, rows };
+  return { ledger, rows, calls };
 }
 
 describe("runScan", () => {
@@ -103,7 +114,8 @@ describe("runScan", () => {
       if (endpoint === newPoolsPath("solana")) return result(endpoint, poolList("MINT1", "POOL1"));
       throw new Error(`unexpected call ${endpoint}`);
     });
-    const { ledger, rows } = memoryLedger();
+    const saved = memoryLedger();
+    const { ledger, rows } = saved;
 
     const summary = await runScan({
       client,
@@ -111,6 +123,7 @@ describe("runScan", () => {
       network: "solana",
       maxCandidates: 5,
       ledgerPersistence: "local file",
+      memoNote: "test",
       now: () => 0,
     });
 
@@ -121,9 +134,18 @@ describe("runScan", () => {
     expect(summary.candidatesSelected).toBe(1);
     expect(summary.tokenInfoSkipped).toBe(1);
     expect(summary.tokenInfoOk).toBe(0);
+    expect(summary.tradesSkipped).toBe(1);
+    expect(summary.ohlcvSkipped).toBe(1);
     expect(summary.topHoldersFetched).toBe(0);
     expect(summary.megafilterNote).toMatch(/skipped/i);
     expect(summary.ledgerRowsWritten).toBe(1);
+    expect(summary.callsWritten).toBe(1);
+    expect(summary.verdictCaution).toBe(1);
+    expect(summary.verdictWatch).toBe(0);
+    expect(summary.memosTemplate).toBe(1);
+    expect(summary.claimsDropped).toBe(0);
+    expect(saved.calls[0]?.memoText.toLowerCase()).not.toContain("safe");
+    expect(saved.calls[0]?.gradeDue1h).toBe("1970-01-01T01:00:00.000Z");
     expect(formatSummary(summary)).toContain("Data by CoinGecko API");
   });
 
@@ -133,6 +155,8 @@ describe("runScan", () => {
       if (endpoint === MEGAFILTER_PATH) return result(endpoint, poolList("FROM_MEGA", "POOLMEGA"));
       if (endpoint === tokenInfoPath("solana", "FROM_MEGA")) return result(endpoint, { data: { id: "info" } });
       if (endpoint === topHoldersPath("solana", "FROM_MEGA")) return result(endpoint, { data: [] });
+      if (endpoint === poolTradesPath("solana", "POOLMEGA")) return result(endpoint, { data: [] });
+      if (endpoint === poolOhlcvPath("solana", "POOLMEGA")) return result(endpoint, { data: { attributes: { ohlcv_list: [] } } });
       throw new Error(`unexpected call ${endpoint}`);
     });
     const { ledger, rows } = memoryLedger();
@@ -143,6 +167,7 @@ describe("runScan", () => {
       network: "solana",
       maxCandidates: 5,
       ledgerPersistence: "turso",
+      memoNote: "test",
       now: () => 1_000,
     });
 
@@ -151,12 +176,17 @@ describe("runScan", () => {
       MEGAFILTER_PATH,
       tokenInfoPath("solana", "FROM_MEGA"),
       topHoldersPath("solana", "FROM_MEGA"),
+      poolTradesPath("solana", "POOLMEGA"),
+      poolOhlcvPath("solana", "POOLMEGA"),
     ]);
     expect(summary.poolSource).toBe("megafilter");
     expect(summary.candidatesSelected).toBe(1);
     expect(summary.tokenInfoOk).toBe(1);
     expect(summary.topHoldersFetched).toBe(1);
-    expect(rows).toHaveLength(4);
+    expect(summary.tradesFetched).toBe(1);
+    expect(summary.ohlcvFetched).toBe(1);
+    expect(summary.callsWritten).toBe(1);
+    expect(rows).toHaveLength(6);
   });
 
   it("stops token info after a plan refusal and still finishes the scan", async () => {
@@ -177,7 +207,9 @@ describe("runScan", () => {
           })),
         });
       }
-      if (endpoint.endsWith("/info")) throw planGate(endpoint);
+      if (endpoint.endsWith("/info") || endpoint.endsWith("/trades") || endpoint.includes("/ohlcv/")) {
+        throw planGate(endpoint);
+      }
       throw new Error(`unexpected call ${endpoint}`);
     });
     const { ledger, rows } = memoryLedger();
@@ -188,35 +220,41 @@ describe("runScan", () => {
       network: "solana",
       maxCandidates: 5,
       ledgerPersistence: "local file",
+      memoNote: "test",
       now: () => 0,
     });
 
     const infoCalls = calls.filter((endpoint) => endpoint.endsWith("/info"));
     expect(infoCalls).toHaveLength(1);
+    expect(calls.filter((endpoint) => endpoint.endsWith("/trades"))).toHaveLength(1);
+    expect(calls.filter((endpoint) => endpoint.includes("/ohlcv/"))).toHaveLength(1);
     expect(summary.poolsFound).toBe(3);
     expect(summary.tokenInfoFailed).toBe(1);
     expect(summary.tokenInfoSkipped).toBe(2);
     expect(summary.tokenInfoNote).toMatch(/refused/i);
     expect(summary.topHoldersFetched).toBe(0);
+    expect(summary.callsWritten).toBe(3);
+    expect(summary.verdictCaution).toBe(3);
     expect(rows.some((row) => row.httpStatus === 401)).toBe(true);
-    expect(summary.ledgerRowsWritten).toBe(2);
+    expect(summary.ledgerRowsWritten).toBe(4);
   });
 
-  it("does not write a ledger row for a cached pool response", async () => {
+  it("refuses to grade a cached pool response that was not stored", async () => {
     const cached = result(newPoolsPath("solana"), poolList("MINT1", "POOL1"));
     cached.fromCache = true;
     const { client } = fakeClient("keyless", () => cached);
     const { ledger, rows } = memoryLedger();
-    const summary = await runScan({
-      client,
-      ledger,
-      network: "solana",
-      maxCandidates: 5,
-      ledgerPersistence: "local file",
-      now: () => 0,
-    });
+    await expect(
+      runScan({
+        client,
+        ledger,
+        network: "solana",
+        maxCandidates: 5,
+        ledgerPersistence: "local file",
+        memoNote: "test",
+        now: () => 0,
+      }),
+    ).rejects.toThrow(/ledger/);
     expect(rows).toHaveLength(0);
-    expect(summary.poolsFound).toBe(1);
-    expect(summary.ledgerRowsWritten).toBe(0);
   });
 });

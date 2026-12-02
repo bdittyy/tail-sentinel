@@ -1,8 +1,8 @@
+import { sha256, type EvidenceLedger, type StoredCall } from "../ledger/ledger.js";
 import {
   CoinGeckoRequestError,
   isPlanGateError,
   type CoinGeckoClient,
-  type CoinGeckoResult,
   type QueryParams,
 } from "../coingecko/client.js";
 import type { CoinGeckoTier } from "../coingecko/capabilities.js";
@@ -10,11 +10,16 @@ import {
   MEGAFILTER_PATH,
   megafilterParams,
   newPoolsPath,
+  ohlcvParams,
+  poolOhlcvPath,
+  poolTradesPath,
   tokenInfoPath,
   topHoldersPath,
 } from "../coingecko/paths.js";
-import type { EvidenceLedger } from "../ledger/ledger.js";
+import { templateMemo, type NarratorInput } from "./memo.js";
 import { parsePoolList, selectCandidates, type PoolCandidate } from "./pools.js";
+import { assessCandidate, type EvidenceBody } from "./risk.js";
+import { verifyMemo, type MemoDraft } from "./verify.js";
 
 export interface ScanSummary {
   tier: CoinGeckoTier;
@@ -29,9 +34,26 @@ export interface ScanSummary {
   topHoldersFetched: number;
   topHoldersSkipped: number;
   topHoldersNote: string;
+  tradesFetched: number;
+  tradesSkipped: number;
+  tradesNote: string;
+  ohlcvFetched: number;
+  ohlcvSkipped: number;
+  ohlcvNote: string;
+  callsWritten: number;
+  callsTotal: number;
+  verdictWatch: number;
+  verdictCaution: number;
+  verdictAvoid: number;
+  memosLlm: number;
+  memosTemplate: number;
+  geminiFailures: number;
+  claimsVerified: number;
+  claimsDropped: number;
   ledgerRowsWritten: number;
   ledgerRowsTotal: number;
   ledgerPersistence: string;
+  memoNote: string;
   durationMs: number;
 }
 
@@ -41,16 +63,38 @@ export interface RunScanOptions {
   network: string;
   maxCandidates: number;
   ledgerPersistence: string;
+  memoNote: string;
+  /** When set, each candidate tries Gemini first and falls back to the template. */
+  writeMemo?: (input: NarratorInput) => Promise<MemoDraft>;
   now?: () => number;
 }
 
 const TOKEN_INFO_KEYLESS_NOTE =
-  "skipped because no Demo or Analyst key is set. CoinGecko returns 401 for /tokens/{address}/info without a key, so those calls are not sent.";
+  "skipped because no Demo or Analyst key is set. CoinGecko returns 401 for this endpoint without a key, so those calls are not sent.";
 
 const ANALYST_SKIP_NOTE = "skipped (Analyst plan and above; set COINGECKO_PRO_API_KEY)";
 
+interface Counter {
+  count: number;
+}
+
+interface Slot {
+  evidenceId: string | null;
+  body: unknown;
+  status: number | null;
+}
+
+interface ClassResult {
+  slots: Slot[];
+  ok: number;
+  failed: number;
+  skipped: number;
+  note: string;
+}
+
 export async function runScan(options: RunScanOptions): Promise<ScanSummary> {
-  const started = (options.now ?? Date.now)();
+  const startedMs = (options.now ?? Date.now)();
+  const scannedAt = new Date(startedMs).toISOString();
   const { client, ledger, network, maxCandidates } = options;
   const written = { count: 0 };
 
@@ -58,36 +102,44 @@ export async function runScan(options: RunScanOptions): Promise<ScanSummary> {
     include: "base_token,quote_token,dex",
     page: 1,
   });
-  const newPoolCandidates = readPools(newPools);
+  if (!newPools.ok || !newPools.evidenceId) {
+    throw new Error(`CoinGecko new pools request failed (${newPools.status}). The error body, when one was sent, is in the ledger.`);
+  }
+  const newPoolCandidates = readPools(newPools.body, newPools.endpoint);
 
   let megafilterNote = ANALYST_SKIP_NOTE;
   let megaCandidates: PoolCandidate[] | null = null;
+  let megaEvidenceId: string | null = null;
   if (client.capabilities.megafilter) {
-    try {
-      const mega = await fetchLogged(client, ledger, written, MEGAFILTER_PATH, megafilterParams(network));
-      const parsed = readPools(mega);
+    const mega = await fetchLogged(client, ledger, written, MEGAFILTER_PATH, megafilterParams(network));
+    if (mega.planGate) {
+      megafilterNote = "refused for this key; new pools used instead";
+    } else if (!mega.ok) {
+      megafilterNote = `failed (${mega.status}); new pools used instead`;
+    } else {
+      megaEvidenceId = mega.evidenceId;
+      const parsed = readPools(mega.body, mega.endpoint);
       if (parsed.length > 0) {
         megaCandidates = parsed;
         megafilterNote = "used for candidates";
       } else {
         megafilterNote = "returned no pools; new pools used instead";
       }
-    } catch (err) {
-      if (isPlanGateError(err)) {
-        megafilterNote = "refused for this key; new pools used instead";
-      } else if (err instanceof CoinGeckoRequestError) {
-        megafilterNote = `failed (${err.status}); new pools used instead`;
-      } else {
-        throw err;
-      }
     }
   }
 
   const poolSource = megaCandidates ? "megafilter" : "new_pools";
   const sourcePools = megaCandidates ?? newPoolCandidates;
+  const sourceEvidenceId = poolSource === "megafilter" ? megaEvidenceId : newPools.evidenceId;
+  if (!sourceEvidenceId) {
+    throw new Error("The pool list was fetched but not stored in the ledger, so it cannot be cited.");
+  }
   const candidates = selectCandidates(sourcePools, maxCandidates);
+  const poolBody = poolSource === "megafilter"
+    ? (await bodyFor(ledger, sourceEvidenceId))
+    : newPools.body;
 
-  const tokenInfo = await fetchPerCandidate({
+  const tokenInfo = await fetchClass({
     enabled: client.capabilities.tokenInfo,
     disabledNote: TOKEN_INFO_KEYLESS_NOTE,
     candidates,
@@ -96,8 +148,7 @@ export async function runScan(options: RunScanOptions): Promise<ScanSummary> {
     written,
     pathFor: (candidate) => tokenInfoPath(network, candidate.baseTokenAddress),
   });
-
-  const topHolders = await fetchPerCandidate({
+  const topHolders = await fetchClass({
     enabled: client.capabilities.topHolders,
     disabledNote: ANALYST_SKIP_NOTE,
     candidates,
@@ -107,6 +158,94 @@ export async function runScan(options: RunScanOptions): Promise<ScanSummary> {
     pathFor: (candidate) => topHoldersPath(network, candidate.baseTokenAddress),
     params: { holders: "max" },
   });
+  const trades = await fetchClass({
+    enabled: client.capabilities.trades,
+    disabledNote: TOKEN_INFO_KEYLESS_NOTE,
+    candidates,
+    client,
+    ledger,
+    written,
+    pathFor: (candidate) => poolTradesPath(network, candidate.poolAddress),
+  });
+  const ohlcv = await fetchClass({
+    enabled: client.capabilities.ohlcv,
+    disabledNote: TOKEN_INFO_KEYLESS_NOTE,
+    candidates,
+    client,
+    ledger,
+    written,
+    pathFor: (candidate) => poolOhlcvPath(network, candidate.poolAddress, "minute"),
+    params: ohlcvParams(),
+  });
+
+  let callsWritten = 0;
+  let verdictWatch = 0;
+  let verdictCaution = 0;
+  let verdictAvoid = 0;
+  let memosLlm = 0;
+  let memosTemplate = 0;
+  let geminiFailures = 0;
+  let claimsVerified = 0;
+  let claimsDropped = 0;
+
+  for (let i = 0; i < candidates.length; i++) {
+    const candidate = candidates[i];
+    if (!candidate) continue;
+    const assessment = assessCandidate({
+      nowMs: startedMs,
+      poolIndex: candidate.sourceIndex,
+      pool: { id: sourceEvidenceId, body: poolBody },
+      tokenInfo: slotBody(tokenInfo.slots[i]),
+      topHolders: slotBody(topHolders.slots[i]),
+      trades: slotBody(trades.slots[i]),
+      ohlcv: slotBody(ohlcv.slots[i]),
+      extraEvidenceIds: poolSource === "megafilter" ? [newPools.evidenceId] : megaEvidenceId ? [megaEvidenceId] : [],
+    });
+
+    const narratorInput: NarratorInput = {
+      verdict: assessment.verdict,
+      reasons: assessment.reasons,
+      facts: assessment.facts,
+    };
+    let draft = templateMemo(narratorInput);
+    if (options.writeMemo) {
+      try {
+        draft = await options.writeMemo(narratorInput);
+      } catch {
+        geminiFailures += 1;
+        draft = templateMemo(narratorInput);
+      }
+    }
+
+    const bodies = new Map<string, string>();
+    for (const id of assessment.evidenceIds) {
+      const row = await ledger.getById(id);
+      if (row) bodies.set(id, row.bodyJson);
+    }
+    const verification = verifyMemo(draft, assessment.verdict, (id) => bodies.get(id) ?? null);
+    const call = toStoredCall({
+      scannedAt,
+      network,
+      candidate,
+      verdict: assessment.verdict,
+      score: assessment.score,
+      reasonsJson: JSON.stringify(assessment.reasons),
+      snapshot: assessment.snapshot,
+      evidenceIds: assessment.evidenceIds,
+      memoText: verification.publishedText,
+      memoSource: draft.source,
+      verificationJson: JSON.stringify(verification.stats),
+    });
+    const saved = await ledger.saveCall(call);
+    if (saved.inserted) callsWritten += 1;
+    if (assessment.verdict === "Watch") verdictWatch += 1;
+    else if (assessment.verdict === "Caution") verdictCaution += 1;
+    else verdictAvoid += 1;
+    if (draft.source === "llm") memosLlm += 1;
+    else memosTemplate += 1;
+    claimsVerified += verification.stats.verified;
+    claimsDropped += verification.stats.dropped;
+  }
 
   return {
     tier: client.tier,
@@ -121,10 +260,27 @@ export async function runScan(options: RunScanOptions): Promise<ScanSummary> {
     topHoldersFetched: topHolders.ok,
     topHoldersSkipped: topHolders.skipped,
     topHoldersNote: topHolders.note,
+    tradesFetched: trades.ok,
+    tradesSkipped: trades.skipped,
+    tradesNote: trades.note,
+    ohlcvFetched: ohlcv.ok,
+    ohlcvSkipped: ohlcv.skipped,
+    ohlcvNote: ohlcv.note,
+    callsWritten,
+    callsTotal: await ledger.countCalls(),
+    verdictWatch,
+    verdictCaution,
+    verdictAvoid,
+    memosLlm,
+    memosTemplate,
+    geminiFailures,
+    claimsVerified,
+    claimsDropped,
     ledgerRowsWritten: written.count,
     ledgerRowsTotal: await ledger.count(),
     ledgerPersistence: options.ledgerPersistence,
-    durationMs: (options.now ?? Date.now)() - started,
+    memoNote: options.memoNote,
+    durationMs: (options.now ?? Date.now)() - startedMs,
   };
 }
 
@@ -143,16 +299,90 @@ export function formatSummary(summary: ScanSummary): string {
     `top holders fetched: ${summary.topHoldersFetched}`,
     `top holders skipped: ${summary.topHoldersSkipped}`,
     `top holders note: ${summary.topHoldersNote}`,
+    `trades fetched: ${summary.tradesFetched}`,
+    `trades skipped: ${summary.tradesSkipped}`,
+    `trades note: ${summary.tradesNote}`,
+    `ohlcv fetched: ${summary.ohlcvFetched}`,
+    `ohlcv skipped: ${summary.ohlcvSkipped}`,
+    `ohlcv note: ${summary.ohlcvNote}`,
+    `calls written: ${summary.callsWritten}`,
+    `calls total: ${summary.callsTotal}`,
+    `verdicts: watch ${summary.verdictWatch}, caution ${summary.verdictCaution}, avoid ${summary.verdictAvoid}`,
+    `memos llm: ${summary.memosLlm}`,
+    `memos template: ${summary.memosTemplate}`,
+    `gemini failures: ${summary.geminiFailures}`,
+    `claims verified: ${summary.claimsVerified}`,
+    `claims dropped: ${summary.claimsDropped}`,
+    `memo note: ${summary.memoNote}`,
     `ledger rows written: ${summary.ledgerRowsWritten}`,
     `ledger rows total: ${summary.ledgerRowsTotal}`,
     `ledger: ${summary.ledgerPersistence}`,
     `duration_ms: ${summary.durationMs}`,
+    "Not financial advice. Tail Sentinel does not trade.",
     "Data by CoinGecko API",
   ].join("\n");
 }
 
-interface Counter {
-  count: number;
+function toStoredCall(input: {
+  scannedAt: string;
+  network: string;
+  candidate: PoolCandidate;
+  verdict: string;
+  score: number;
+  reasonsJson: string;
+  snapshot: { priceUsd: string | null; reserveInUsd: string | null; fdvUsd: string | null; volumeH24Usd: string | null };
+  evidenceIds: string[];
+  memoText: string;
+  memoSource: string;
+  verificationJson: string;
+}): StoredCall {
+  return {
+    id: sha256([input.network, input.candidate.poolAddress, input.candidate.baseTokenAddress, input.scannedAt].join("\n")),
+    scannedAt: input.scannedAt,
+    network: input.network,
+    poolAddress: input.candidate.poolAddress,
+    baseTokenAddress: input.candidate.baseTokenAddress,
+    baseTokenSymbol: input.candidate.baseTokenSymbol,
+    poolName: input.candidate.poolName,
+    verdict: input.verdict,
+    score: input.score,
+    reasonsJson: input.reasonsJson,
+    priceUsd: input.snapshot.priceUsd,
+    reserveInUsd: input.snapshot.reserveInUsd,
+    fdvUsd: input.snapshot.fdvUsd,
+    volumeH24Usd: input.snapshot.volumeH24Usd,
+    evidenceIdsJson: JSON.stringify(input.evidenceIds),
+    gradeDue1h: plusHours(input.scannedAt, 1),
+    gradeDue6h: plusHours(input.scannedAt, 6),
+    gradeDue24h: plusHours(input.scannedAt, 24),
+    memoText: input.memoText,
+    memoSource: input.memoSource,
+    verificationJson: input.verificationJson,
+  };
+}
+
+function plusHours(iso: string, hours: number): string {
+  return new Date(Date.parse(iso) + hours * 60 * 60 * 1000).toISOString();
+}
+
+function slotBody(slot: Slot | undefined): EvidenceBody | null {
+  if (!slot || slot.status !== 200 || !slot.evidenceId) return null;
+  return { id: slot.evidenceId, body: slot.body };
+}
+
+async function bodyFor(ledger: EvidenceLedger, id: string): Promise<unknown> {
+  const row = await ledger.getById(id);
+  if (!row) throw new Error("A stored pool list could not be read back from the ledger.");
+  return JSON.parse(row.bodyJson) as unknown;
+}
+
+interface FetchHit {
+  ok: boolean;
+  status: number;
+  evidenceId: string | null;
+  body: unknown;
+  endpoint: string;
+  planGate: boolean;
 }
 
 async function fetchLogged(
@@ -161,13 +391,25 @@ async function fetchLogged(
   written: Counter,
   endpoint: string,
   params?: QueryParams,
-): Promise<CoinGeckoResult> {
+): Promise<FetchHit> {
   try {
     const result = await client.get(endpoint, params);
-    if (!result.fromCache && (await remember(ledger, result))) written.count += 1;
-    return result;
+    if (result.fromCache) {
+      return { ok: true, status: result.status, evidenceId: null, body: result.body, endpoint, planGate: false };
+    }
+    const saved = await ledger.record({
+      endpoint: result.endpoint,
+      params: result.params,
+      fetchedAt: result.fetchedAt,
+      httpStatus: result.status,
+      bodyJson: result.rawText,
+    });
+    if (saved.inserted) written.count += 1;
+    return { ok: true, status: result.status, evidenceId: saved.record.id, body: result.body, endpoint, planGate: false };
   } catch (err) {
-    if (err instanceof CoinGeckoRequestError && err.bodyText) {
+    if (!(err instanceof CoinGeckoRequestError)) throw err;
+    let evidenceId: string | null = null;
+    if (err.bodyText) {
       const saved = await ledger.record({
         endpoint: err.endpoint,
         params: err.params,
@@ -176,32 +418,22 @@ async function fetchLogged(
         bodyJson: err.bodyText,
       });
       if (saved.inserted) written.count += 1;
+      evidenceId = saved.record.id;
     }
-    throw err;
+    return { ok: false, status: err.status, evidenceId, body: null, endpoint, planGate: isPlanGateError(err) };
   }
 }
 
-async function remember(ledger: EvidenceLedger, result: CoinGeckoResult): Promise<boolean> {
-  const saved = await ledger.record({
-    endpoint: result.endpoint,
-    params: result.params,
-    fetchedAt: result.fetchedAt,
-    httpStatus: result.status,
-    bodyJson: result.rawText,
-  });
-  return saved.inserted;
-}
-
-function readPools(result: CoinGeckoResult): PoolCandidate[] {
+function readPools(body: unknown, endpoint: string): PoolCandidate[] {
   try {
-    return parsePoolList(result.body);
+    return parsePoolList(body);
   } catch (err) {
     const detail = err instanceof Error ? err.message : "unknown error";
-    throw new Error(`Could not read pools from ${result.endpoint}: ${detail}`);
+    throw new Error(`Could not read pools from ${endpoint}: ${detail}`);
   }
 }
 
-interface PerCandidateOptions {
+async function fetchClass(options: {
   enabled: boolean;
   disabledNote: string;
   candidates: PoolCandidate[];
@@ -210,28 +442,16 @@ interface PerCandidateOptions {
   written: Counter;
   pathFor: (candidate: PoolCandidate) => string;
   params?: QueryParams;
-}
-
-interface PerCandidateResult {
-  ok: number;
-  failed: number;
-  skipped: number;
-  note: string;
-}
-
-async function fetchPerCandidate(options: PerCandidateOptions): Promise<PerCandidateResult> {
+}): Promise<ClassResult> {
+  const empty = options.candidates.map(() => ({ evidenceId: null, body: null, status: null }));
   if (!options.enabled) {
-    return {
-      ok: 0,
-      failed: 0,
-      skipped: options.candidates.length,
-      note: options.disabledNote,
-    };
+    return { slots: empty, ok: 0, failed: 0, skipped: options.candidates.length, note: options.disabledNote };
   }
   if (options.candidates.length === 0) {
-    return { ok: 0, failed: 0, skipped: 0, note: "no candidates" };
+    return { slots: [], ok: 0, failed: 0, skipped: 0, note: "no candidates" };
   }
 
+  const slots: Slot[] = [];
   let ok = 0;
   let failed = 0;
   let skipped = 0;
@@ -241,26 +461,23 @@ async function fetchPerCandidate(options: PerCandidateOptions): Promise<PerCandi
   for (const candidate of options.candidates) {
     if (blocked) {
       skipped += 1;
+      slots.push({ evidenceId: null, body: null, status: null });
       continue;
     }
-    try {
-      await fetchLogged(options.client, options.ledger, options.written, options.pathFor(candidate), options.params);
+    const hit = await fetchLogged(options.client, options.ledger, options.written, options.pathFor(candidate), options.params);
+    slots.push({ evidenceId: hit.evidenceId, body: hit.body, status: hit.ok ? hit.status : hit.status });
+    if (hit.ok) {
       ok += 1;
-    } catch (err) {
-      if (isPlanGateError(err)) {
-        blocked = true;
-        failed += 1;
-        note = "CoinGecko refused this endpoint for the current key; remaining tokens were not requested";
-        continue;
-      }
-      if (err instanceof CoinGeckoRequestError) {
-        failed += 1;
-        note = "some tokens returned an error; the response is in the ledger";
-        continue;
-      }
-      throw err;
+      continue;
+    }
+    failed += 1;
+    if (hit.planGate) {
+      blocked = true;
+      note = "CoinGecko refused this endpoint for the current key; remaining tokens were not requested";
+    } else {
+      note = "some requests returned an error; the response is in the ledger";
     }
   }
 
-  return { ok, failed, skipped, note };
+  return { slots, ok, failed, skipped, note };
 }
