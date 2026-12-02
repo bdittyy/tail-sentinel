@@ -8,6 +8,10 @@ export function tokenInfoPath(network: string, tokenAddress: string): string {
   return `/onchain/networks/${encodeURIComponent(network)}/tokens/${encodeURIComponent(tokenAddress)}/info`;
 }
 
+export function tokenPoolsPath(network: string, tokenAddress: string): string {
+  return `/onchain/networks/${encodeURIComponent(network)}/tokens/${encodeURIComponent(tokenAddress)}/pools`;
+}
+
 export function topHoldersPath(network: string, tokenAddress: string): string {
   return `/onchain/networks/${encodeURIComponent(network)}/tokens/${encodeURIComponent(tokenAddress)}/top_holders`;
 }

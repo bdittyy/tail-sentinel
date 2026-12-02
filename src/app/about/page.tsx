@@ -27,6 +27,9 @@ export default function AboutPage() {
         <Step n="6" title="Grading">
           After each scan, the grader checks calls whose 1 hour, 6 hours, or 24 hours have passed. It stores the new CoinGecko pool response and marks the call correct or incorrect from those numbers. The track record page shows the hit rate. If nothing is due yet, that page says so.
         </Step>
+        <Step n="7" title="Wallet and Jupiter">
+          The wallet page reads a Solana address or a Phantom public key. It does not ask for a signature or send a transaction. Jupiter Price API v3 is compared with the CoinGecko price. A gap wider than 5% is a Caution reason on a new scan.
+        </Step>
       </ol>
 
       <section className="mt-10">
@@ -42,7 +45,7 @@ export default function AboutPage() {
       <section className="mt-8">
         <h2 className="text-xl font-semibold">How Solana is used</h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-300">
-          Solana is the chain being scanned. CoinGecko’s network id is solana. Each call is a Solana pool address and a base-token mint. Token info and holders use the mint. Trades and candles use the pool. The detail page links to that pool on GeckoTerminal and that mint on Solscan. The app does not send a transaction, connect a wallet, or sign anything.
+          Solana is the chain being scanned. CoinGecko’s network id is solana. Each call is a Solana pool address and a base-token mint. The wallet page asks a public RPC for SPL token balances. Phantom, when it is used, only supplies the public key. The app does not send a transaction or ask for a signature.
         </p>
       </section>
     </article>

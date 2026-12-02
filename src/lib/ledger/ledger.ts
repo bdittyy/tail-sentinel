@@ -77,6 +77,8 @@ export interface EvidenceLedger {
   getCall(id: string): Promise<StoredCall | null>;
   countCalls(): Promise<number>;
   listCallsAt(scannedAt: string): Promise<StoredCall[]>;
+  /** Newest evidence row for this endpoint and query, or null. */
+  latestEvidence(endpoint: string, params: Record<string, string>): Promise<EvidenceRecord | null>;
   close(): void;
 }
 
@@ -230,6 +232,17 @@ export async function openLedger(options: OpenLedgerOptions): Promise<EvidenceLe
       });
       return result.rows.map(rowToCall);
     },
+    async latestEvidence(endpoint, params) {
+      const result = await db.execute({
+        sql: `SELECT id, content_hash, endpoint, params_json, fetched_at, http_status, body_json
+              FROM evidence WHERE endpoint = ? AND params_json = ?
+              ORDER BY fetched_at DESC LIMIT 1`,
+        args: [endpoint, canonicalParamsJson(params)],
+      });
+      const row = result.rows[0];
+      if (!row) return null;
+      return evidenceFromRow(row);
+    },
     close() {
       if (closed) return;
       closed = true;
@@ -302,7 +315,10 @@ async function readById(db: Client, id: string): Promise<EvidenceRecord | null> 
     args: [id],
   });
   const row = result.rows[0];
-  if (!row) return null;
+  return row ? evidenceFromRow(row) : null;
+}
+
+function evidenceFromRow(row: Row): EvidenceRecord {
   return {
     id: String(row.id),
     contentHash: String(row.content_hash),

@@ -53,6 +53,9 @@ export function SiteHeader() {
           <Link href="/" className="hover:text-white">
             Feed
           </Link>
+          <Link href="/wallet" className="hover:text-white">
+            Wallet
+          </Link>
           <Link href="/track-record" className="hover:text-white">
             Track
           </Link>

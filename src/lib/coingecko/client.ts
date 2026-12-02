@@ -11,7 +11,7 @@ import {
   defaultMinIntervalMs,
   type Capabilities,
   type CoinGeckoTier,
-} from "./capabilities.js";
+} from "./capabilities";
 
 const KEYLESS_ORIGIN = "https://api.coingecko.com";
 const PRO_ORIGIN = "https://pro-api.coingecko.com";

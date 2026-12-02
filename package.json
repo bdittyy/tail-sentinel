@@ -12,6 +12,7 @@
     "build": "next build",
     "start": "next start",
     "scan": "tsx scripts/scan.ts",
+    "wallet-scan": "tsx scripts/wallet-scan.ts",
     "export-snapshot": "tsx scripts/export-snapshot.ts",
     "grade": "tsx scripts/grade.ts",
     "telegram:set-webhook": "tsx scripts/telegram-set-webhook.ts",
@@ -20,6 +21,9 @@
   },
   "dependencies": {
     "@libsql/client": "^0.15.15",
+    "@solana/wallet-adapter-phantom": "^0.9.30",
+    "@solana/wallet-adapter-react": "^0.15.40",
+    "@solana/web3.js": "^1.99.0",
     "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
