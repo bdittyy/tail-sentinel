@@ -10,6 +10,16 @@ import type { NarratorInput } from "../scan/memo.js";
 import type { MemoClaim, MemoDraft } from "../scan/verify.js";
 
 const GEMINI_ORIGIN = "https://generativelanguage.googleapis.com/v1beta/models";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+
+/** The configured model id is rejected by Gemini. This is a config problem, not a transient outage. */
+export class GeminiConfigError extends Error {
+  readonly name = "GeminiConfigError";
+
+  constructor(message: string) {
+    super(message);
+  }
+}
 
 export interface GeminiNarratorOptions {
   apiKey: string;
@@ -26,7 +36,7 @@ export async function writeGeminiMemo(options: GeminiNarratorOptions): Promise<M
   if (!apiKey) throw new Error("GEMINI_API_KEY is empty.");
   if (/[\r\n]/.test(apiKey)) throw new Error("GEMINI_API_KEY contains a newline and was refused.");
   if (!/^[A-Za-z0-9._-]+$/.test(options.model)) {
-    throw new Error("GEMINI_MODEL must be a model id such as gemini-2.5-flash.");
+    throw new GeminiConfigError(`Gemini config error: GEMINI_MODEL must be a model id such as ${DEFAULT_MODEL}.`);
   }
 
   const url = `${GEMINI_ORIGIN}/${options.model}:generateContent`;
@@ -43,6 +53,13 @@ export async function writeGeminiMemo(options: GeminiNarratorOptions): Promise<M
     signal: AbortSignal.timeout(20_000),
   });
   const raw = await response.text();
+  if (response.status === 404) {
+    const detail = clip(errorDetail(raw));
+    const google = detail ? ` Google said: ${detail}` : "";
+    throw new GeminiConfigError(
+      `Gemini config error: model "${options.model}" is not available (HTTP 404). Set GEMINI_MODEL to a current model such as ${DEFAULT_MODEL}.${google}`,
+    );
+  }
   if (!response.ok) {
     throw new Error(`Gemini request failed (${response.status}). ${clip(errorDetail(raw))}`);
   }

@@ -60,7 +60,7 @@ Two workflows are checked in:
 
 To run a scan before the next quarter-hour: open the repository on GitHub, choose **Actions**, choose **Scan**, then **Run workflow**. You can type a candidate cap or leave it blank. The job prints whether each secret is set or missing, without printing the secret, then runs `npm run scan`. With the Analyst key and the Turso secrets set, that run uses the full data path and keeps the rows.
 
-With no secrets, the job uses the keyless API. The database it writes lives only on the temporary runner and is deleted when the job finishes. The summary says so. To keep rows from one run to the next, set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. The scanner uses `@libsql/client`, so the same code talks to the local file or to Turso.
+The scan logs `ledger: turso` or `ledger: local file` before it calls CoinGecko. On your machine, a missing Turso URL uses `data/ledger.db`. In GitHub Actions (`CI` or `GITHUB_ACTIONS` is set), a missing `TURSO_DATABASE_URL` or `TURSO_AUTH_TOKEN` stops the job and names the missing one. The runner would otherwise delete that file at the end and the job would still look green. The scanner uses `@libsql/client`, so the same code talks to the local file or to Turso.
 
 If GitHub emails you that Actions minutes are running low, open `.github/workflows/scan.yml` and change `*/15 * * * *` to `*/30 * * * *`.
 
@@ -74,8 +74,8 @@ Later, when the site is deployed, put the same names in the Vercel project under
 | --- | --- | --- |
 | `COINGECKO_PRO_API_KEY` | No for a local keyless scan. Set on GitHub so the schedule can call token info, trades, OHLCV, megafilter, and top holders. This is the Analyst key from https://tally.so/r/4arjxO | `.env` on your machine, GitHub Actions secret, later Vercel |
 | `COINGECKO_DEMO_API_KEY` | No. Used only when the Pro key is blank. Unlocks token info, trades, and OHLCV. | Same three places |
-| `GEMINI_API_KEY` | No. When it is set, each call gets a Gemini memo (`gemini-2.5-flash`). When it is blank, the rule template is used. The key stays on the server. | `.env`, GitHub Actions secret, later Vercel (not `NEXT_PUBLIC_`) |
-| `GEMINI_MODEL` | No. Default `gemini-2.5-flash`. | `.env` or the workflow, which already sets this |
+| `GEMINI_API_KEY` | No. When it is set, each call gets a Gemini memo (`gemini-3.5-flash-lite`). When it is blank, the rule template is used. The key stays on the server. | `.env`, GitHub Actions secret, later Vercel (not `NEXT_PUBLIC_`) |
+| `GEMINI_MODEL` | No. Default `gemini-3.5-flash-lite`. | `.env` or the workflow, which already sets this |
 | `TURSO_DATABASE_URL` | No for a local scan. Required if the scheduled job should keep history. Looks like `libsql://your-db-your-org.turso.io` | `.env`, GitHub Actions secret, later Vercel |
 | `TURSO_AUTH_TOKEN` | Required together with the URL. Turso shows it when you create the database. | `.env`, GitHub Actions secret, later Vercel |
 | `SCAN_MAX_CANDIDATES` | No. Default 5. Allowed range 1–20. | `.env` or a GitHub Actions variable |
@@ -122,7 +122,7 @@ CoinGecko's honeypot field is `unknown` on Solana. Holder counts and the top-hol
 
 The verdict is Avoid when a hard rule trips, Caution when a medium rule trips or when mint and freeze authority could not be checked, and Watch only when those authorities came back clear and no medium rule tripped. Watch still carries the unverifiable honeypot note.
 
-The memo is a list of sentences. Each sentence that states a figure names the ledger row and the JSON path. The verifier drops the sentence when the value is not at that path, when any other number in the sentence is absent from that raw response, when the sentence says the token is safe, or when it names a different verdict. Gemini (`GEMINI_API_KEY`, model `gemini-2.5-flash`) writes the sentences when the key is set. If the key is missing or the request fails, the same sentences are filled from the rules. The published memo always starts with the rule verdict and "Not financial advice."
+The memo is a list of sentences. Each sentence that states a figure names the ledger row and the JSON path. The verifier drops the sentence when the value is not at that path, when any other number in the sentence is absent from that raw response, when the sentence says the token is safe, or when it names a different verdict. Gemini (`GEMINI_API_KEY`, model `gemini-3.5-flash-lite`) writes the sentences when the key is set. If the key is missing or the request fails for a temporary reason, the same sentences are filled from the rules. A 404 that says the model is not available stops the scan and logs `Gemini config error` instead of pretending the template was a successful Gemini memo. The published memo always starts with the rule verdict and "Not financial advice."
 
 Data by CoinGecko API. On-chain pool and token data is indexed by GeckoTerminal.
 
@@ -138,7 +138,8 @@ This version only reads public market data. It does not send a transaction, conn
 - `429` after several retries: the public API is busy. Wait a minute and run `npm run scan` again. The client already pauses between calls.
 - `401` on the first call, and you did set a key: the key was rejected. Check that the Analyst key is in `COINGECKO_PRO_API_KEY` and the Demo key is in `COINGECKO_DEMO_API_KEY`, with no quotes and no spaces inside the value. Do not paste the key into an issue or a chat.
 - `TURSO_AUTH_TOKEN is required`: you set the database URL but not the token. Set both, or clear both to use the local file.
-- The GitHub job is green but the history never grows: the Turso secrets are not set, so each run's database is deleted with the runner. Add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
+- The job says `Refusing to scan in CI because TURSO_DATABASE_URL` or `TURSO_AUTH_TOKEN` is not set: add that secret. A local `npm run scan` still uses `data/ledger.db` when those are blank.
+- The job says `Gemini config error`: the model id is retired. The default is `gemini-3.5-flash-lite`.
 
 ## What this is not
 

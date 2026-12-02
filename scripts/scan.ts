@@ -1,6 +1,6 @@
 import { ledgerPersistenceLabel, readConfig } from "../src/lib/config.js";
 import { createCoinGeckoClient } from "../src/lib/coingecko/client.js";
-import { writeGeminiMemo } from "../src/lib/gemini/narrator.js";
+import { GeminiConfigError, writeGeminiMemo } from "../src/lib/gemini/narrator.js";
 import { loadDotEnv } from "../src/lib/env.js";
 import { openLedger } from "../src/lib/ledger/ledger.js";
 import type { NarratorInput } from "../src/lib/scan/memo.js";
@@ -22,6 +22,7 @@ async function main(): Promise<void> {
     maxRetries: config.maxRetries,
   });
   console.error(`Tail Sentinel scan starting (tier: ${client.tier})`);
+  console.error(ledgerPersistenceLabel(config.databaseUrl));
   const memoNote = config.geminiApiKey
     ? "Gemini is enabled. A failed request falls back to the rule template. Dropped sentences are left out of the memo."
     : "GEMINI_API_KEY is not set, so memos use the rule template.";
@@ -51,8 +52,12 @@ async function writeOrTemplate(apiKey: string, model: string, input: NarratorInp
   try {
     return await writeGeminiMemo({ apiKey, model, input });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Gemini request failed";
-    console.error(`Gemini memo failed, using the template. ${message.split(apiKey).join("[redacted]")}`);
+    const message = (err instanceof Error ? err.message : "Gemini request failed").split(apiKey).join("[redacted]");
+    if (err instanceof GeminiConfigError) {
+      console.error(message);
+      throw err;
+    }
+    console.error(`Gemini memo failed, using the template. ${message}`);
     throw err;
   }
 }
