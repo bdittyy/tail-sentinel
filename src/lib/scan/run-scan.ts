@@ -16,6 +16,7 @@ import {
   tokenInfoPath,
   topHoldersPath,
 } from "../coingecko/paths.js";
+import { GeminiConfigError } from "../gemini/narrator.js";
 import { templateMemo, type NarratorInput } from "./memo.js";
 import { parsePoolList, selectCandidates, type PoolCandidate } from "./pools.js";
 import { assessCandidate, type EvidenceBody } from "./risk.js";
@@ -211,7 +212,10 @@ export async function runScan(options: RunScanOptions): Promise<ScanSummary> {
     if (options.writeMemo) {
       try {
         draft = await options.writeMemo(narratorInput);
-      } catch {
+      } catch (err) {
+        // A retired model will 404 on every candidate. Stop, so the job fails
+        // instead of quietly publishing five template memos.
+        if (err instanceof GeminiConfigError) throw err;
         geminiFailures += 1;
         draft = templateMemo(narratorInput);
       }
@@ -316,7 +320,7 @@ export function formatSummary(summary: ScanSummary): string {
     `memo note: ${summary.memoNote}`,
     `ledger rows written: ${summary.ledgerRowsWritten}`,
     `ledger rows total: ${summary.ledgerRowsTotal}`,
-    `ledger: ${summary.ledgerPersistence}`,
+    summary.ledgerPersistence,
     `duration_ms: ${summary.durationMs}`,
     "Not financial advice. Tail Sentinel does not trade.",
     "Data by CoinGecko API",

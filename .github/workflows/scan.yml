@@ -10,9 +10,9 @@
 # Analyst calls (megafilter, top holders) and keyed calls (token info,
 # trades, OHLCV) are skipped until the matching key is present.
 #
-# The ledger is a file on the runner unless TURSO_DATABASE_URL and
-# TURSO_AUTH_TOKEN are set. The runner disk is thrown away at the end of
-# the job, so rows only accumulate across runs when Turso is configured.
+# TURSO_DATABASE_URL and TURSO_AUTH_TOKEN must both be set. If either is
+# missing, the scan exits with an error instead of writing a file on the
+# runner that GitHub deletes when the job ends.
 
 name: Scan
 
@@ -82,7 +82,7 @@ jobs:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: gemini-2.5-flash
+          GEMINI_MODEL: gemini-3.5-flash-lite
           SCAN_MAX_CANDIDATES: ${{ github.event.inputs.max_candidates || vars.SCAN_MAX_CANDIDATES }}
           COINGECKO_MIN_INTERVAL_MS: ${{ vars.COINGECKO_MIN_INTERVAL_MS }}
           COINGECKO_CACHE_TTL_MS: ${{ vars.COINGECKO_CACHE_TTL_MS }}

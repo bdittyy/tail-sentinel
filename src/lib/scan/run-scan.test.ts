@@ -4,6 +4,7 @@ import { capabilitiesForTier, type CoinGeckoTier } from "../coingecko/capabiliti
 import { CoinGeckoRequestError, type CoinGeckoClient, type CoinGeckoResult, type QueryParams } from "../coingecko/client.js";
 import type { EvidenceInput, EvidenceLedger, EvidenceRecord, StoredCall } from "../ledger/ledger.js";
 import { MEGAFILTER_PATH, newPoolsPath, poolOhlcvPath, poolTradesPath, tokenInfoPath, topHoldersPath } from "../coingecko/paths.js";
+import { GeminiConfigError } from "../gemini/narrator.js";
 import { formatSummary, runScan } from "./run-scan.js";
 
 function poolList(mint: string, pool: string) {
@@ -256,5 +257,30 @@ describe("runScan", () => {
       }),
     ).rejects.toThrow(/ledger/);
     expect(rows).toHaveLength(0);
+  });
+
+  it("stops the scan when Gemini says the model is not available", async () => {
+    const { client } = fakeClient("keyless", (endpoint) => {
+      if (endpoint === newPoolsPath("solana")) return result(endpoint, poolList("MINT1", "POOL1"));
+      throw new Error(`unexpected call ${endpoint}`);
+    });
+    const { ledger, calls } = memoryLedger();
+    await expect(
+      runScan({
+        client,
+        ledger,
+        network: "solana",
+        maxCandidates: 1,
+        ledgerPersistence: "ledger: turso",
+        memoNote: "test",
+        now: () => 0,
+        writeMemo: async () => {
+          throw new GeminiConfigError(
+            'Gemini config error: model "gemini-2.5-flash" is not available (HTTP 404). Set GEMINI_MODEL to a current model such as gemini-3.5-flash-lite.',
+          );
+        },
+      }),
+    ).rejects.toThrow(/Gemini config error/);
+    expect(calls).toHaveLength(0);
   });
 });

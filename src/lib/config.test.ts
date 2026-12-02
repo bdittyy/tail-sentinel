@@ -17,7 +17,7 @@ describe("readConfig", () => {
     expect(config.maxRetries).toBe(4);
     expect(config.solanaNetwork).toBe("solana");
     expect(config.geminiApiKey).toBeUndefined();
-    expect(config.geminiModel).toBe("gemini-2.5-flash");
+    expect(config.geminiModel).toBe("gemini-3.5-flash-lite");
     expect(config.databaseUrl).toBe("file:data/ledger.db");
     expect(config.databaseAuthToken).toBeUndefined();
     expect(config.minIntervalMs).toBeUndefined();
@@ -43,9 +43,25 @@ describe("readConfig", () => {
     expect(config.databaseUrl).toBe("libsql://sentinel.turso.io");
     expect(config.databaseAuthToken).toBe("secret-token");
     const label = ledgerPersistenceLabel(config.databaseUrl);
-    expect(label).toContain("turso");
+    expect(label).toBe("ledger: turso");
     expect(label).not.toContain("sentinel.turso.io");
     expect(label).not.toContain("secret-token");
+    expect(ledgerPersistenceLabel("file:data/ledger.db")).toBe("ledger: local file");
+  });
+
+  it("refuses a CI scan when a Turso setting is missing and still allows a local file outside CI", () => {
+    expect(() => readConfig({ CI: "true" })).toThrow(/TURSO_DATABASE_URL and TURSO_AUTH_TOKEN/);
+    expect(() => readConfig({ GITHUB_ACTIONS: "true", TURSO_AUTH_TOKEN: "token" })).toThrow(/TURSO_DATABASE_URL/);
+    expect(() => readConfig({ CI: "true", TURSO_DATABASE_URL: "libsql://sentinel.turso.io" })).toThrow(/TURSO_AUTH_TOKEN/);
+    const local = readConfig({});
+    expect(local.databaseUrl).toBe("file:data/ledger.db");
+    const ci = readConfig({
+      CI: "true",
+      GITHUB_ACTIONS: "true",
+      TURSO_DATABASE_URL: "libsql://sentinel.turso.io",
+      TURSO_AUTH_TOKEN: "token",
+    });
+    expect(ci.databaseUrl).toBe("libsql://sentinel.turso.io");
   });
 
   it("rejects a candidate cap outside 1-20", () => {

@@ -45,10 +45,12 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error("SOLANA_NETWORK must be a CoinGecko network id such as solana.");
   }
 
-  const geminiModel = blankToUndefined(env.GEMINI_MODEL) ?? "gemini-2.5-flash";
+  const geminiModel = blankToUndefined(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite";
   if (!/^[A-Za-z0-9._-]+$/.test(geminiModel)) {
-    throw new Error("GEMINI_MODEL must be a model id such as gemini-2.5-flash.");
+    throw new Error("GEMINI_MODEL must be a model id such as gemini-3.5-flash-lite.");
   }
+
+  assertCiLedger(env);
 
   return {
     demoApiKey: blankToUndefined(env.COINGECKO_DEMO_API_KEY),
@@ -70,13 +72,30 @@ export function isRemoteDatabase(url: string): boolean {
 }
 
 /**
- * Text for the scan summary. Does not include the database URL or token.
+ * One-line startup label. Does not include the database URL or token.
+ * CI never reaches the local-file label: a missing Turso setting throws first.
  */
 export function ledgerPersistenceLabel(url: string): string {
-  if (isRemoteDatabase(url)) {
-    return "turso (rows persist between runs, including GitHub Actions)";
-  }
-  return "local file data/ledger.db (kept on this machine; GitHub Actions discards it unless TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are set)";
+  return isRemoteDatabase(url) ? "ledger: turso" : "ledger: local file";
+}
+
+/**
+ * GitHub Actions sets CI and GITHUB_ACTIONS. A scan there must not fall back
+ * to a file on the runner, because that file is deleted when the job ends.
+ */
+export function assertCiLedger(env: NodeJS.ProcessEnv): void {
+  if (!isCi(env)) return;
+  const missing = ["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN"].filter((name) => !blankToUndefined(env[name]));
+  if (missing.length === 0) return;
+  const names = missing.join(" and ");
+  const verb = missing.length === 1 ? "is" : "are";
+  throw new Error(
+    `Refusing to scan in CI because ${names} ${verb} not set. GitHub Actions deletes a local ledger file when the job ends, so the scan would exit green and keep nothing. Add the missing secret under Settings → Secrets and variables → Actions.`,
+  );
+}
+
+function isCi(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(blankToUndefined(env.CI) || blankToUndefined(env.GITHUB_ACTIONS));
 }
 
 function blankToUndefined(value: string | undefined): string | undefined {
