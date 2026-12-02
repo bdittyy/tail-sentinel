@@ -2,17 +2,20 @@ import { cache } from "react";
 
 import { createClient, type Client, type Row } from "@libsql/client";
 import snapshotJson from "../fixtures/demo-snapshot.json";
+import type { StoredGrade } from "../grade/types";
 import type { EvidenceRecord, StoredCall } from "../ledger/ledger";
 
 export interface Board {
   source: "turso" | "demo";
   calls: StoredCall[];
+  grades: StoredGrade[];
   evidenceById: Map<string, EvidenceRecord>;
 }
 
 interface SnapshotFile {
   calls: StoredCall[];
   evidence: EvidenceRecord[];
+  grades?: StoredGrade[];
 }
 
 const snapshot = snapshotJson as unknown as SnapshotFile;
@@ -48,6 +51,7 @@ function loadDemo(): Board {
   return {
     source: "demo",
     calls: [...snapshot.calls].sort((a, b) => (a.scannedAt < b.scannedAt ? 1 : -1)),
+    grades: snapshot.grades ?? [],
     evidenceById: new Map(snapshot.evidence.map((row) => [row.id, row])),
   };
 }
@@ -60,7 +64,24 @@ async function loadTurso(db: Client): Promise<Board> {
      FROM calls ORDER BY scanned_at DESC`,
   );
   const calls = callsResult.rows.map(rowToCall);
-  const ids = uniqueEvidenceIds(calls);
+  await db.execute(`CREATE TABLE IF NOT EXISTS grades (
+    call_id TEXT NOT NULL,
+    horizon TEXT NOT NULL,
+    graded_at TEXT NOT NULL,
+    price_usd TEXT,
+    reserve_in_usd TEXT,
+    pct_change_price REAL,
+    pct_change_liquidity REAL,
+    outcome TEXT NOT NULL,
+    evidence_id TEXT,
+    PRIMARY KEY (call_id, horizon)
+  )`);
+  const gradesResult = await db.execute(
+    `SELECT call_id, horizon, graded_at, price_usd, reserve_in_usd, pct_change_price, pct_change_liquidity, outcome, evidence_id
+     FROM grades ORDER BY graded_at DESC`,
+  );
+  const grades = gradesResult.rows.map(rowToGrade);
+  const ids = [...new Set([...uniqueEvidenceIds(calls), ...grades.flatMap((grade) => (grade.evidenceId ? [grade.evidenceId] : []))])];
   const evidenceById = new Map<string, EvidenceRecord>();
   if (ids.length > 0) {
     const placeholders = ids.map(() => "?").join(", ");
@@ -74,7 +95,21 @@ async function loadTurso(db: Client): Promise<Board> {
       evidenceById.set(record.id, record);
     }
   }
-  return { source: "turso", calls, evidenceById };
+  return { source: "turso", calls, grades, evidenceById };
+}
+
+function rowToGrade(row: Row): StoredGrade {
+  return {
+    callId: String(row.call_id),
+    horizon: String(row.horizon),
+    gradedAt: String(row.graded_at),
+    priceUsd: row.price_usd == null ? null : String(row.price_usd),
+    reserveInUsd: row.reserve_in_usd == null ? null : String(row.reserve_in_usd),
+    pctChangePrice: row.pct_change_price == null ? null : Number(row.pct_change_price),
+    pctChangeLiquidity: row.pct_change_liquidity == null ? null : Number(row.pct_change_liquidity),
+    outcome: String(row.outcome),
+    evidenceId: row.evidence_id == null ? null : String(row.evidence_id),
+  };
 }
 
 function uniqueEvidenceIds(calls: StoredCall[]): string[] {

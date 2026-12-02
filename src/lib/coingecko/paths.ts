@@ -12,6 +12,10 @@ export function topHoldersPath(network: string, tokenAddress: string): string {
   return `/onchain/networks/${encodeURIComponent(network)}/tokens/${encodeURIComponent(tokenAddress)}/top_holders`;
 }
 
+export function poolByAddressPath(network: string, poolAddress: string): string {
+  return `/onchain/networks/${encodeURIComponent(network)}/pools/${encodeURIComponent(poolAddress)}`;
+}
+
 export function poolTradesPath(network: string, poolAddress: string): string {
   return `/onchain/networks/${encodeURIComponent(network)}/pools/${encodeURIComponent(poolAddress)}/trades`;
 }

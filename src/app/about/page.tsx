@@ -25,7 +25,7 @@ export default function AboutPage() {
           Each number in the memo has to match the saved response, including a value rounded to the decimals in the sentence. Anything else is dropped. The Grounded badge is that count.
         </Step>
         <Step n="6" title="Grading">
-          Each call stores the price and liquidity at decision time, plus the moments to check again: 1 hour, 6 hours, and 24 hours. That re-check is the next piece of the track record.
+          After each scan, the grader checks calls whose 1 hour, 6 hours, or 24 hours have passed. It stores the new CoinGecko pool response and marks the call correct or incorrect from those numbers. The track record page shows the hit rate. If nothing is due yet, that page says so.
         </Step>
       </ol>
 

@@ -46,6 +46,12 @@ export function formatAge(createdAt: string | null | undefined, nowMs: number): 
   return `${Math.floor(hours / 24)}d`;
 }
 
+export function formatPctChange(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${value.toFixed(1)}%`;
+}
+
 export function formatWhen(iso: string | null | undefined): string {
   if (!iso) return "—";
   const time = Date.parse(iso);
