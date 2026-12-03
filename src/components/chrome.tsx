@@ -53,7 +53,7 @@ export function SiteHeader() {
             TS
           </span>
           <span>
-            <span className="block text-sm font-semibold tracking-tight text-cream">Tail Sentinel</span>
+            <span className="block font-display text-sm font-semibold tracking-tight text-cream">Tail Sentinel</span>
             <span className="block text-xs text-muted">Solana new-pool scout</span>
           </span>
         </Link>

@@ -1,16 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-plex), ui-monospace, monospace;
-  --color-ink: #17130f;
-  --color-ink-2: #1e1915;
-  --color-surface: #262019;
-  --color-surface-2: #31281f;
-  --color-line: rgba(243, 234, 223, 0.12);
+  --color-ink: #0d0e11;
+  --color-ink-2: #111318;
+  --color-surface: #15171c;
+  --color-surface-2: #1c1f26;
+  --color-line: #23262d;
   --color-cream: #f3eadf;
-  --color-muted: #cdbeaf;
-  --color-faint: #b7a898;
+  --color-body: #b4afa8;
+  --color-muted: #b4afa8;
+  --color-faint: #8e8984;
   --color-honey: #e8a85c;
   --color-terra: #d9774b;
   --color-sage: #b7cdb4;
@@ -19,17 +18,29 @@
 
 html {
   background: var(--color-ink);
-  color: var(--color-cream);
+  color: var(--color-body);
 }
 
 body {
   min-height: 100vh;
   background:
-    radial-gradient(880px 420px at 8% -12%, rgba(232, 168, 92, 0.18), transparent 58%),
-    radial-gradient(620px 340px at 100% -6%, rgba(217, 119, 75, 0.12), transparent 50%),
+    radial-gradient(880px 420px at 8% -12%, rgba(232, 168, 92, 0.16), transparent 58%),
+    radial-gradient(620px 340px at 100% -6%, rgba(217, 119, 75, 0.1), transparent 50%),
     var(--color-ink);
+  color: var(--color-body);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-space), ui-sans-serif, system-ui, sans-serif;
   color: var(--color-cream);
-  font-family: var(--font-sans);
+}
+
+.metric {
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
 

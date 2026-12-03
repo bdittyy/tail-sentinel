@@ -1,7 +1,9 @@
 import Link from "next/link";
 
 import { Attribution, VerdictBadge } from "../components/chrome";
-import { formatAge, formatScore, formatUsd, formatWhen } from "../lib/dashboard/format";
+import { DisplayText, TimeLabel } from "../components/display-text";
+import { formatAge, formatScore, formatUsd } from "../lib/dashboard/format";
+import { scoreClass } from "../lib/dashboard/display";
 import { loadBoard } from "../lib/dashboard/load";
 import { evidenceFor, memoPreview, poolCreatedAt } from "../lib/dashboard/present";
 import { emptyVerdictMessage } from "../lib/dashboard/snapshot";
@@ -21,8 +23,8 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight text-cream sm:text-4xl">New Solana pools</h1>
-          <p className="mt-2 text-sm text-muted">
-            Last scan {formatWhen(lastScan)}. This page refreshes every 60 seconds.
+          <p className="mt-2 text-sm text-body">
+            Last scan <TimeLabel iso={lastScan} now={now} />. This page refreshes every 60 seconds.
           </p>
         </div>
         <Attribution />
@@ -65,28 +67,30 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
                         <h2 className="text-lg font-semibold text-cream">{call.baseTokenSymbol ?? "Unknown"}</h2>
                         <VerdictBadge verdict={call.verdict} />
                       </div>
-                      <p className="text-sm text-muted">{call.poolName ?? "Unnamed pool"}</p>
+                      <p className="font-display text-sm">{call.poolName ?? "Unnamed pool"}</p>
                     </div>
                     <p className="text-right">
-                      <span className="block text-2xl font-semibold tabular-nums text-cream">{formatScore(call.score)}</span>
+                      <span className={`metric block text-2xl font-semibold ${scoreClass(call.score)}`}>{formatScore(call.score)}</span>
                       <span className="text-xs text-faint">score</span>
                     </p>
                   </div>
                   <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
                     <div>
                       <dt className="text-xs text-faint">Liquidity</dt>
-                      <dd className="tabular-nums text-cream">{formatUsd(call.reserveInUsd)}</dd>
+                      <dd className="metric text-cream">{formatUsd(call.reserveInUsd)}</dd>
                     </div>
                     <div>
                       <dt className="text-xs text-faint">24h volume</dt>
-                      <dd className="tabular-nums text-cream">{formatUsd(call.volumeH24Usd)}</dd>
+                      <dd className="metric text-cream">{formatUsd(call.volumeH24Usd)}</dd>
                     </div>
                     <div>
                       <dt className="text-xs text-faint">Pool age</dt>
-                      <dd className="text-cream">{age}</dd>
+                      <dd className="metric text-cream">{age}</dd>
                     </div>
                   </dl>
-                  <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-muted">{memoPreview(call.memoText)}</p>
+                  <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-body">
+                    <DisplayText text={memoPreview(call.memoText)} now={now} />
+                  </p>
                 </Link>
               </li>
             );

@@ -29,7 +29,7 @@ export function OhlcvChart({ points }: { points: OhlcvPoint[] }) {
       <svg viewBox={`0 0 ${width} ${height}`} className="h-40 w-full" role="img" aria-label="Close prices from the saved OHLCV response">
         <polyline fill="none" stroke={stroke} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" points={coords.join(" ")} />
       </svg>
-      <figcaption className="mt-1 flex justify-between text-xs text-faint">
+      <figcaption className="metric mt-1 flex justify-between text-xs text-cream">
         <span>Low {formatUsd(min)}</span>
         <span>High {formatUsd(max)}</span>
       </figcaption>

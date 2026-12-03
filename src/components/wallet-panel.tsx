@@ -5,6 +5,7 @@ import { ConnectionProvider, WalletProvider, useWallet } from "@solana/wallet-ad
 import { PhantomWalletAdapter } from "@solana/wallet-adapter-phantom";
 import Link from "next/link";
 
+import { roundLongDecimal, scoreClass } from "../lib/dashboard/display";
 import { formatUsd } from "../lib/dashboard/format";
 import { formatDivergence } from "../lib/jupiter/divergence";
 import type { WalletScanResult } from "../lib/wallet/types";
@@ -119,6 +120,10 @@ function WalletForm() {
   );
 }
 
+function showAmount(raw: string): string {
+  return /\.\d{2,}$/.test(raw) ? roundLongDecimal(raw) : raw;
+}
+
 function WalletResult({ result }: { result: WalletScanResult }) {
   return (
     <div className="mt-6">
@@ -136,16 +141,18 @@ function WalletResult({ result }: { result: WalletScanResult }) {
             <li key={token.mint} className="panel p-4">
               <div className="flex flex-wrap items-center gap-2">
                 {token.verdict ? <VerdictBadge verdict={token.verdict} /> : <span className="text-xs text-muted">Not graded</span>}
-                {token.score != null ? <span className="text-xs text-faint">Score {token.score}</span> : null}
+                {token.score != null ? <span className={`metric text-xs ${scoreClass(token.score)}`}>Score {token.score}</span> : null}
                 {token.divergenceFlag ? <span className="text-xs text-honey">Prices diverge</span> : null}
               </div>
               <p className="mt-2 break-all font-mono text-xs text-muted">{token.mint}</p>
-              <p className="mt-1 text-sm text-cream">
-                Balance {token.uiAmount} · {token.decimals} decimals
+              <p className="mt-1 text-sm text-body">
+                Balance <span className="metric" title={token.uiAmount}>{showAmount(token.uiAmount)}</span> ·{" "}
+                <span className="metric">{token.decimals}</span> decimals
               </p>
-              <p className="mt-1 text-sm text-muted">
-                CoinGecko {token.coingeckoPriceUsd ? formatUsd(token.coingeckoPriceUsd) : "—"} · Jupiter{" "}
-                {token.jupiterPriceUsd ? formatUsd(token.jupiterPriceUsd) : "—"} · divergence {formatDivergence(token.divergencePct)}
+              <p className="mt-1 text-sm text-body">
+                CoinGecko <span className="metric">{token.coingeckoPriceUsd ? formatUsd(token.coingeckoPriceUsd) : "—"}</span> · Jupiter{" "}
+                <span className="metric">{token.jupiterPriceUsd ? formatUsd(token.jupiterPriceUsd) : "—"}</span> · divergence{" "}
+                <span className="metric">{formatDivergence(token.divergencePct)}</span>
               </p>
               {token.note ? <p className="mt-2 text-sm text-muted">{token.note}</p> : null}
               {token.reasons.length > 0 ? (

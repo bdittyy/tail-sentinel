@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { OhlcvChart } from "../../../components/chart";
 import { Attribution, VerdictBadge } from "../../../components/chrome";
 import { ReceiptsDrawer } from "../../../components/receipts";
-import { formatAge, formatGt, formatPctChange, formatPercent, formatScore, formatUsd, formatWhen } from "../../../lib/dashboard/format";
+import { DisplayText, TimeLabel } from "../../../components/display-text";
+import { scoreClass } from "../../../lib/dashboard/display";
+import { formatAge, formatGt, formatPctChange, formatPercent, formatScore, formatUsd } from "../../../lib/dashboard/format";
 import { formatDivergence } from "../../../lib/jupiter/divergence";
 import { loadJupiterComparison } from "../../../lib/jupiter/price";
 import { loadBoard } from "../../../lib/dashboard/load";
@@ -57,11 +59,13 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
             <h1 className="text-3xl font-semibold tracking-tight text-cream sm:text-4xl">{call.baseTokenSymbol ?? "Unknown token"}</h1>
             <VerdictBadge verdict={call.verdict} />
           </div>
-          <p className="mt-1 text-muted">{call.poolName ?? "Unnamed pool"}</p>
-          <p className="mt-1 text-xs text-faint">Graded {formatWhen(call.scannedAt)} · memo {call.memoSource}</p>
+          <p className="font-display mt-1 text-sm">{call.poolName ?? "Unnamed pool"}</p>
+          <p className="mt-1 text-xs text-faint">
+            Graded <TimeLabel iso={call.scannedAt} now={Date.now()} /> · memo {call.memoSource}
+          </p>
         </div>
         <div className="text-left sm:text-right">
-          <p className="text-4xl font-semibold tabular-nums text-cream">{formatScore(call.score)}</p>
+          <p className={`metric text-4xl font-semibold ${scoreClass(call.score)}`}>{formatScore(call.score)}</p>
           <p className="text-xs text-faint">score out of 100</p>
         </div>
       </div>
@@ -103,7 +107,9 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
 
       <section className="mt-8">
         <h2 className="kicker">Memo</h2>
-        <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-cream">{call.memoText}</p>
+        <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-body">
+          <DisplayText text={call.memoText} now={Date.now()} />
+        </p>
       </section>
 
       <section className="mt-8">
@@ -153,9 +159,9 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
               <tbody>
                 {holders.map((holder) => (
                   <tr key={holder.rank} className="border-t border-line">
-                    <td className="px-3 py-2 tabular-nums">{holder.rank}</td>
+                    <td className="metric px-3 py-2">{holder.rank}</td>
                     <td className="px-3 py-2">{holder.label}</td>
-                    <td className="px-3 py-2 tabular-nums">{formatPercent(holder.percentage)}</td>
+                    <td className="metric px-3 py-2">{formatPercent(holder.percentage)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -182,11 +188,13 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
                     <p className="font-medium text-cream">
                       {grade.horizon} · {grade.outcome}
                     </p>
-                    <p className="mt-1 text-muted">
-                      Price {formatPctChange(grade.pctChangePrice)} · liquidity {formatPctChange(grade.pctChangeLiquidity)}
+                    <p className="mt-1 text-body">
+                      Price <span className="metric">{formatPctChange(grade.pctChangePrice)}</span> · liquidity{" "}
+                      <span className="metric">{formatPctChange(grade.pctChangeLiquidity)}</span>
                     </p>
                     <p className="mt-1 font-mono text-xs text-faint">
-                      Raw price {grade.priceUsd ?? "—"} · raw liquidity {grade.reserveInUsd ?? "—"} · {formatWhen(grade.gradedAt)}
+                      Raw price {grade.priceUsd ?? "—"} · raw liquidity {grade.reserveInUsd ?? "—"} ·{" "}
+                      <TimeLabel iso={grade.gradedAt} now={Date.now()} />
                     </p>
                     {evidence ? (
                       <p className="mt-1 font-mono text-xs text-faint">
@@ -219,7 +227,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="panel px-3 py-3">
       <dt className="text-xs text-faint">{label}</dt>
-      <dd className="mt-1 text-lg font-medium tabular-nums text-cream">{value}</dd>
+      <dd className="metric mt-1 text-lg font-medium text-cream">{value}</dd>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import Link from "next/link";
 
 import { Attribution, VerdictBadge } from "../../components/chrome";
-import { formatPctChange, formatWhen } from "../../lib/dashboard/format";
+import { TimeLabel } from "../../components/display-text";
+import { formatPctChange } from "../../lib/dashboard/format";
 import { loadBoard } from "../../lib/dashboard/load";
 import { summarizeGrades } from "../../lib/telegram/format";
 
@@ -36,7 +37,9 @@ export default async function TrackRecordPage() {
               return (
                 <li key={row.label} className="panel px-4 py-4">
                   <p className="kicker">{row.label}</p>
-                  <p className="mt-2 text-lg font-semibold text-cream">{judged === 0 ? "No judged grades yet" : `${row.correct}/${judged} correct`}</p>
+                  <p className="mt-2 text-lg font-semibold text-cream">
+                    {judged === 0 ? "No judged grades yet" : <span className="metric">{`${row.correct}/${judged} correct`}</span>}
+                  </p>
                   <p className="text-xs text-muted">{row.unavailable} unavailable</p>
                 </li>
               );
@@ -69,9 +72,11 @@ export default async function TrackRecordPage() {
                       <td className="px-3 py-2">{call ? <VerdictBadge verdict={call.verdict} /> : "—"}</td>
                       <td className="px-3 py-2">{grade.horizon}</td>
                       <td className="px-3 py-2">{grade.outcome}</td>
-                      <td className="px-3 py-2 tabular-nums">{formatPctChange(grade.pctChangePrice)}</td>
-                      <td className="px-3 py-2 tabular-nums">{formatPctChange(grade.pctChangeLiquidity)}</td>
-                      <td className="px-3 py-2 text-muted">{formatWhen(grade.gradedAt)}</td>
+                      <td className="metric px-3 py-2">{formatPctChange(grade.pctChangePrice)}</td>
+                      <td className="metric px-3 py-2">{formatPctChange(grade.pctChangeLiquidity)}</td>
+                      <td className="px-3 py-2">
+                        <TimeLabel iso={grade.gradedAt} now={Date.now()} />
+                      </td>
                     </tr>
                   );
                 })}
