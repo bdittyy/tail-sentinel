@@ -94,12 +94,12 @@ function WalletForm() {
           placeholder="Solana address"
           spellCheck={false}
           autoComplete="off"
-          className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 font-mono text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-emerald-300/40"
+          className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2.5 font-mono text-sm text-cream outline-none transition placeholder:text-faint focus:border-honey/60"
         />
         <button
           type="submit"
           disabled={busy}
-          className="rounded-full bg-emerald-400/15 px-4 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-300/30 disabled:opacity-50"
+          className="btn btn-primary"
         >
           {busy ? "Scanning" : "Scan address"}
         </button>
@@ -107,13 +107,13 @@ function WalletForm() {
           type="button"
           disabled={busy}
           onClick={() => void connectPhantom()}
-          className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-slate-100 disabled:opacity-50"
+          className="btn btn-secondary"
         >
           Connect Phantom
         </button>
       </form>
-      <p className="mt-2 text-xs text-slate-500">Phantom is used only for its public key. Connecting does not approve a transaction.</p>
-      {error ? <p className="mt-3 text-sm text-rose-200">{error}</p> : null}
+      <p className="mt-2 text-xs text-faint">Phantom is used only for its public key. Connecting does not approve a transaction.</p>
+      {error ? <p className="mt-3 text-sm text-avoid">{error}</p> : null}
       {result ? <WalletResult result={result} /> : null}
     </div>
   );
@@ -122,34 +122,34 @@ function WalletForm() {
 function WalletResult({ result }: { result: WalletScanResult }) {
   return (
     <div className="mt-6">
-      <p className="text-sm text-slate-300">{result.coingeckoNote}</p>
-      <p className="mt-2 text-sm text-slate-400">{result.jupiterNote}</p>
-      <p className="mt-2 font-mono text-xs text-slate-500">
+      <p className="text-sm leading-relaxed text-cream">{result.coingeckoNote}</p>
+      <p className="mt-2 text-sm leading-relaxed text-muted">{result.jupiterNote}</p>
+      <p className="mt-2 font-mono text-xs text-faint">
         {result.tokenCount} non-zero SPL {result.tokenCount === 1 ? "balance" : "balances"}
         {result.leftOut > 0 ? ` · ${result.leftOut} left out of this scan` : ""} · tier {result.tier} · {result.rpc}
       </p>
       {result.tokens.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-400">No SPL token balance to show.</p>
+        <p className="panel mt-4 px-4 py-6 text-sm text-muted">No SPL token balance to show.</p>
       ) : (
         <ul className="mt-4 space-y-3">
           {result.tokens.map((token) => (
-            <li key={token.mint} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+            <li key={token.mint} className="panel p-4">
               <div className="flex flex-wrap items-center gap-2">
-                {token.verdict ? <VerdictBadge verdict={token.verdict} /> : <span className="text-xs text-slate-400">Not graded</span>}
-                {token.score != null ? <span className="text-xs text-slate-400">Score {token.score}</span> : null}
-                {token.divergenceFlag ? <span className="text-xs text-amber-100">Prices diverge</span> : null}
+                {token.verdict ? <VerdictBadge verdict={token.verdict} /> : <span className="text-xs text-muted">Not graded</span>}
+                {token.score != null ? <span className="text-xs text-faint">Score {token.score}</span> : null}
+                {token.divergenceFlag ? <span className="text-xs text-honey">Prices diverge</span> : null}
               </div>
-              <p className="mt-2 font-mono text-xs text-slate-300 break-all">{token.mint}</p>
-              <p className="mt-1 text-sm text-slate-200">
+              <p className="mt-2 break-all font-mono text-xs text-muted">{token.mint}</p>
+              <p className="mt-1 text-sm text-cream">
                 Balance {token.uiAmount} · {token.decimals} decimals
               </p>
-              <p className="mt-1 text-sm text-slate-400">
+              <p className="mt-1 text-sm text-muted">
                 CoinGecko {token.coingeckoPriceUsd ? formatUsd(token.coingeckoPriceUsd) : "—"} · Jupiter{" "}
                 {token.jupiterPriceUsd ? formatUsd(token.jupiterPriceUsd) : "—"} · divergence {formatDivergence(token.divergencePct)}
               </p>
-              {token.note ? <p className="mt-2 text-sm text-slate-400">{token.note}</p> : null}
+              {token.note ? <p className="mt-2 text-sm text-muted">{token.note}</p> : null}
               {token.reasons.length > 0 ? (
-                <ul className="mt-2 space-y-1 text-sm text-slate-300">
+                <ul className="mt-2 space-y-1 text-sm text-cream">
                   {token.reasons.slice(0, 4).map((reason, index) => (
                     <li key={`${reason.message}-${index}`}>{reason.message}</li>
                   ))}
@@ -157,7 +157,7 @@ function WalletResult({ result }: { result: WalletScanResult }) {
               ) : null}
               {token.callId ? (
                 <p className="mt-2 text-sm">
-                  <Link className="text-emerald-200 underline-offset-2 hover:underline" href={`/call/${token.callId}`}>
+                  <Link className="text-honey underline decoration-honey/40 underline-offset-4 transition hover:text-cream" href={`/call/${token.callId}`}>
                     Existing Tail Sentinel call
                   </Link>
                 </p>

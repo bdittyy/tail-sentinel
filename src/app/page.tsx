@@ -20,8 +20,8 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
     <div>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">New Solana pools</h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <h1 className="text-3xl font-semibold tracking-tight text-cream sm:text-4xl">New Solana pools</h1>
+          <p className="mt-2 text-sm text-muted">
             Last scan {formatWhen(lastScan)}. This page refreshes every 60 seconds.
           </p>
         </div>
@@ -36,7 +36,7 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
             <Link
               key={filter}
               href={href}
-              className={`rounded-full px-3 py-1.5 text-sm ring-1 ${active ? "bg-white text-slate-950 ring-white" : "text-slate-300 ring-white/15 hover:bg-white/5"}`}
+              className={`rounded-full px-3 py-1.5 text-sm ring-1 transition duration-200 ${active ? "bg-honey text-ink ring-honey" : "text-muted ring-line hover:bg-surface hover:text-cream"}`}
             >
               {filter}
             </Link>
@@ -46,7 +46,7 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
 
       <ul className="mt-6 space-y-3">
         {visible.length === 0 ? (
-          <li className="rounded-2xl border border-white/10 bg-white/5 px-4 py-8 text-sm text-slate-400">
+          <li className="panel px-5 py-10 text-sm text-muted">
             {selected === "All" ? "No calls in this snapshot." : emptyVerdictMessage(selected)}
           </li>
         ) : (
@@ -57,36 +57,36 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
               <li key={call.id}>
                 <Link
                   href={`/call/${call.id}`}
-                  className="block rounded-2xl border border-white/10 bg-white/[0.04] p-4 transition hover:border-white/25 hover:bg-white/[0.07]"
+                  className="panel block p-4 transition duration-200 hover:border-honey/40 hover:bg-surface-2 sm:p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-lg font-semibold">{call.baseTokenSymbol ?? "Unknown"}</h2>
+                        <h2 className="text-lg font-semibold text-cream">{call.baseTokenSymbol ?? "Unknown"}</h2>
                         <VerdictBadge verdict={call.verdict} />
                       </div>
-                      <p className="text-sm text-slate-400">{call.poolName ?? "Unnamed pool"}</p>
+                      <p className="text-sm text-muted">{call.poolName ?? "Unnamed pool"}</p>
                     </div>
                     <p className="text-right">
-                      <span className="block text-2xl font-semibold tabular-nums">{formatScore(call.score)}</span>
-                      <span className="text-xs text-slate-500">score</span>
+                      <span className="block text-2xl font-semibold tabular-nums text-cream">{formatScore(call.score)}</span>
+                      <span className="text-xs text-faint">score</span>
                     </p>
                   </div>
                   <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
                     <div>
-                      <dt className="text-xs text-slate-500">Liquidity</dt>
-                      <dd className="tabular-nums">{formatUsd(call.reserveInUsd)}</dd>
+                      <dt className="text-xs text-faint">Liquidity</dt>
+                      <dd className="tabular-nums text-cream">{formatUsd(call.reserveInUsd)}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-slate-500">24h volume</dt>
-                      <dd className="tabular-nums">{formatUsd(call.volumeH24Usd)}</dd>
+                      <dt className="text-xs text-faint">24h volume</dt>
+                      <dd className="tabular-nums text-cream">{formatUsd(call.volumeH24Usd)}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-slate-500">Pool age</dt>
-                      <dd>{age}</dd>
+                      <dt className="text-xs text-faint">Pool age</dt>
+                      <dd className="text-cream">{age}</dd>
                     </div>
                   </dl>
-                  <p className="mt-3 line-clamp-2 text-sm text-slate-300">{memoPreview(call.memoText)}</p>
+                  <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-muted">{memoPreview(call.memoText)}</p>
                 </Link>
               </li>
             );

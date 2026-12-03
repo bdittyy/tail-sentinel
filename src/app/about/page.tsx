@@ -3,8 +3,8 @@ import { Attribution } from "../../components/chrome";
 export default function AboutPage() {
   return (
     <article className="max-w-3xl">
-      <h1 className="text-3xl font-semibold tracking-tight">How Tail Sentinel works</h1>
-      <p className="mt-3 text-slate-300">
+      <h1 className="text-3xl font-semibold tracking-tight text-cream sm:text-4xl">How Tail Sentinel works</h1>
+      <p className="mt-3 leading-relaxed text-muted">
         An always-on scout for brand-new Solana pools. It does not trade, and a verdict is not a claim that a token is safe.
       </p>
 
@@ -34,7 +34,7 @@ export default function AboutPage() {
 
       <section className="mt-10">
         <h2 className="text-xl font-semibold">How CoinGecko API is used</h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-300">
+        <p className="mt-2 text-sm leading-relaxed text-muted">
           CoinGecko onchain data is the product. The scanner calls the REST API for Solana new pools, and with a key for token info, pool trades, pool OHLCV, megafilter, and top holders. A Demo or Analyst key is sent only as a header from the scanner and from this server. The feed, the memo, and the receipts are those responses. Nothing on the page is a number the ledger cannot show.
         </p>
         <p className="mt-3">
@@ -44,7 +44,7 @@ export default function AboutPage() {
 
       <section className="mt-8">
         <h2 className="text-xl font-semibold">How Solana is used</h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-300">
+        <p className="mt-2 text-sm leading-relaxed text-muted">
           Solana is the chain being scanned. CoinGecko’s network id is solana. Each call is a Solana pool address and a base-token mint. The wallet page asks a public RPC for SPL token balances. Phantom, when it is used, only supplies the public key. The app does not send a transaction or ask for a signature.
         </p>
       </section>
@@ -54,11 +54,11 @@ export default function AboutPage() {
 
 function Step({ n, title, children }: { n: string; title: string; children: string }) {
   return (
-    <li className="flex gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-400/15 text-sm font-semibold text-emerald-200">{n}</span>
+    <li className="panel flex gap-4 p-4 sm:p-5">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-honey/15 text-sm font-semibold text-honey">{n}</span>
       <div>
-        <h2 className="font-semibold">{title}</h2>
-        <p className="mt-1 text-sm leading-relaxed text-slate-300">{children}</p>
+        <h2 className="font-semibold text-cream">{title}</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">{children}</p>
       </div>
     </li>
   );

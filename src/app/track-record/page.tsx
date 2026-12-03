@@ -16,8 +16,8 @@ export default async function TrackRecordPage() {
     <div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Track record</h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">
+          <h1 className="text-3xl font-semibold tracking-tight text-cream sm:text-4xl">Track record</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
             Avoid and Caution count as correct when price or liquidity later fell by at least 50%. Watch counts as correct when liquidity did not fall by 50%. Unavailable checks are shown and left out of the rate.
           </p>
         </div>
@@ -25,7 +25,7 @@ export default async function TrackRecordPage() {
       </div>
 
       {empty ? (
-        <p className="mt-8 rounded-2xl border border-white/10 bg-white/5 px-4 py-8 text-sm text-slate-300">
+        <p className="panel mt-8 px-5 py-10 text-sm text-muted">
           No calls have been graded yet. Grades appear after 1 hour, 6 hours, and 24 hours, and only from a later CoinGecko response stored in the ledger.
         </p>
       ) : (
@@ -34,18 +34,18 @@ export default async function TrackRecordPage() {
             {summary.map((row) => {
               const judged = row.correct + row.incorrect;
               return (
-                <li key={row.label} className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
-                  <p className="text-xs uppercase tracking-wide text-slate-500">{row.label}</p>
-                  <p className="mt-1 text-lg font-semibold">{judged === 0 ? "No judged grades yet" : `${row.correct}/${judged} correct`}</p>
-                  <p className="text-xs text-slate-400">{row.unavailable} unavailable</p>
+                <li key={row.label} className="panel px-4 py-4">
+                  <p className="kicker">{row.label}</p>
+                  <p className="mt-2 text-lg font-semibold text-cream">{judged === 0 ? "No judged grades yet" : `${row.correct}/${judged} correct`}</p>
+                  <p className="text-xs text-muted">{row.unavailable} unavailable</p>
                 </li>
               );
             })}
           </ul>
 
-          <div className="mt-8 overflow-x-auto rounded-2xl border border-white/10">
+          <div className="panel mt-8 overflow-x-auto">
             <table className="w-full min-w-[40rem] text-left text-sm">
-              <thead className="bg-white/5 text-xs text-slate-400">
+              <thead className="bg-surface-2 text-xs text-faint">
                 <tr>
                   <th className="px-3 py-2 font-medium">Token</th>
                   <th className="px-3 py-2 font-medium">Verdict</th>
@@ -60,9 +60,9 @@ export default async function TrackRecordPage() {
                 {board.grades.map((grade) => {
                   const call = callsById.get(grade.callId);
                   return (
-                    <tr key={`${grade.callId}-${grade.horizon}`} className="border-t border-white/10">
+                    <tr key={`${grade.callId}-${grade.horizon}`} className="border-t border-line">
                       <td className="px-3 py-2">
-                        <Link href={`/call/${grade.callId}`} className="underline decoration-white/20 underline-offset-4">
+                        <Link href={`/call/${grade.callId}`} className="text-cream underline decoration-honey/40 underline-offset-4 transition hover:text-honey">
                           {call?.baseTokenSymbol ?? grade.callId.slice(0, 8)}
                         </Link>
                       </td>
@@ -71,7 +71,7 @@ export default async function TrackRecordPage() {
                       <td className="px-3 py-2">{grade.outcome}</td>
                       <td className="px-3 py-2 tabular-nums">{formatPctChange(grade.pctChangePrice)}</td>
                       <td className="px-3 py-2 tabular-nums">{formatPctChange(grade.pctChangeLiquidity)}</td>
-                      <td className="px-3 py-2 text-slate-400">{formatWhen(grade.gradedAt)}</td>
+                      <td className="px-3 py-2 text-muted">{formatWhen(grade.gradedAt)}</td>
                     </tr>
                   );
                 })}

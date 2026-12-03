@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Outfit } from "next/font/google";
+import { IBM_Plex_Mono, Inter } from "next/font/google";
 
 import { AutoRefresh, DemoBanner, SiteFooter, SiteHeader } from "../components/chrome";
 import { loadBoard } from "../lib/dashboard/load";
 import "./globals.css";
 
-const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const plex = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-plex" });
 
 export const metadata: Metadata = {
@@ -19,11 +19,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const board = await loadBoard();
   return (
     <html lang="en">
-      <body className={`${outfit.variable} ${plex.variable} antialiased`}>
+      <body className={`${inter.variable} ${plex.variable} antialiased`}>
         <AutoRefresh />
         {board.source === "demo" ? <DemoBanner /> : null}
         <SiteHeader />
-        <main className="mx-auto min-h-[70vh] max-w-5xl px-4 py-8">{children}</main>
+        <main className="mx-auto min-h-[70vh] max-w-5xl px-4 py-8 sm:px-6 sm:py-12">{children}</main>
         <SiteFooter />
       </body>
     </html>

@@ -3,7 +3,7 @@ import { formatUsd } from "../lib/dashboard/format";
 
 export function OhlcvChart({ points }: { points: OhlcvPoint[] }) {
   if (points.length < 2) {
-    return <p className="text-sm text-slate-400">No candle path in the saved evidence.</p>;
+    return <p className="text-sm text-muted">No candle path in the saved evidence.</p>;
   }
   const closes = points.map((point) => point.close);
   const min = Math.min(...closes);
@@ -22,14 +22,14 @@ export function OhlcvChart({ points }: { points: OhlcvPoint[] }) {
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
   const rising = closes[closes.length - 1]! >= closes[0]!;
-  const stroke = rising ? "#6ee7b7" : "#fda4af";
+  const stroke = rising ? "#b7cdb4" : "#e7a598";
 
   return (
     <figure>
       <svg viewBox={`0 0 ${width} ${height}`} className="h-40 w-full" role="img" aria-label="Close prices from the saved OHLCV response">
         <polyline fill="none" stroke={stroke} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" points={coords.join(" ")} />
       </svg>
-      <figcaption className="mt-1 flex justify-between text-xs text-slate-400">
+      <figcaption className="mt-1 flex justify-between text-xs text-faint">
         <span>Low {formatUsd(min)}</span>
         <span>High {formatUsd(max)}</span>
       </figcaption>
