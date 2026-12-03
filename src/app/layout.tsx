@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Outfit } from "next/font/google";
+import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 
 import { AutoRefresh, DemoBanner, SiteFooter, SiteHeader } from "../components/chrome";
 import { loadBoard } from "../lib/dashboard/load";
 import "./globals.css";
 
-const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
-const plex = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-plex" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const space = Space_Grotesk({ subsets: ["latin"], variable: "--font-space" });
+const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
 
 export const metadata: Metadata = {
   title: "Tail Sentinel",
@@ -19,11 +20,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const board = await loadBoard();
   return (
     <html lang="en">
-      <body className={`${outfit.variable} ${plex.variable} antialiased`}>
+      <body className={`${inter.variable} ${space.variable} ${jetbrains.variable} antialiased`}>
         <AutoRefresh />
         {board.source === "demo" ? <DemoBanner /> : null}
         <SiteHeader />
-        <main className="mx-auto min-h-[70vh] max-w-5xl px-4 py-8">{children}</main>
+        <main className="mx-auto min-h-[70vh] max-w-5xl px-4 py-8 sm:px-6 sm:py-12">{children}</main>
         <SiteFooter />
       </body>
     </html>

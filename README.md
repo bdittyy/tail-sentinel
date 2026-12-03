@@ -12,15 +12,15 @@ Built in December 2026.
 
 ## What it looks like
 
-These are the live site on 3 December 2026, not mockups. The feed, the call, and the track record are Turso rows from the scheduled scanner. The wallet shot is a read-only scan of a public Solana address on that same site.
+These are the keyless demo on 3 December 2026, not mockups. The feed and the call are the committed snapshot of real CoinGecko scans. That snapshot has no grades yet, so the track record shows its empty state. The wallet shot is a read-only scan of a public Solana address on the public RPC. No CoinGecko key was set, so those tokens are not graded.
 
-![Feed of new Solana pools, last scan 2026-12-02 23:31 UTC](docs/screenshots/feed.png)
+![Feed of the demo snapshot, last scan 2026-12-02 21:17 UTC](docs/screenshots/feed.png)
 
-![MoonMan call with the receipts drawer open on a saved megafilter response](docs/screenshots/call-detail.png)
+![TERMINUS call with the receipts drawer open on a saved megafilter response](docs/screenshots/call-detail.png)
 
-![Track record: 2 of 5 one-hour Caution grades correct](docs/screenshots/track-record.png)
+![Track record empty state. This snapshot has no grades.](docs/screenshots/track-record.png)
 
-![Read-only wallet scan. Avoid comes from CoinGecko fields, not from a trade.](docs/screenshots/wallet.png)
+![Read-only wallet scan. No CoinGecko key, so these balances are not graded.](docs/screenshots/wallet.png)
 
 ## Architecture
 

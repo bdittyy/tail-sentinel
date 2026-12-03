@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { OhlcvChart } from "../../../components/chart";
 import { Attribution, VerdictBadge } from "../../../components/chrome";
 import { ReceiptsDrawer } from "../../../components/receipts";
-import { formatAge, formatGt, formatPctChange, formatPercent, formatScore, formatUsd, formatWhen } from "../../../lib/dashboard/format";
+import { DisplayText, TimeLabel } from "../../../components/display-text";
+import { scoreClass, verdictAccentClass } from "../../../lib/dashboard/display";
+import { formatAge, formatGt, formatPctChange, formatPercent, formatScore, formatUsd } from "../../../lib/dashboard/format";
 import { formatDivergence } from "../../../lib/jupiter/divergence";
 import { loadJupiterComparison } from "../../../lib/jupiter/price";
 import { loadBoard } from "../../../lib/dashboard/load";
@@ -43,30 +45,32 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
 
   return (
     <article>
-      <p className="text-sm text-slate-400">
-        <Link href="/" className="hover:text-white">
+      <p className="text-sm text-muted">
+        <Link href="/" className="transition hover:text-cream">
           Feed
         </Link>
         <span className="px-2">/</span>
         <span>{call.baseTokenSymbol ?? "Token"}</span>
       </p>
 
-      <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className={`title-glow mt-3 flex flex-col gap-4 border-l-[3px] pl-4 sm:flex-row sm:items-start sm:justify-between ${verdictAccentClass(call.verdict)}`}>
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-3xl font-semibold tracking-tight">{call.baseTokenSymbol ?? "Unknown token"}</h1>
+            <h1 className="text-3xl font-semibold tracking-tight text-cream sm:text-4xl">{call.baseTokenSymbol ?? "Unknown token"}</h1>
             <VerdictBadge verdict={call.verdict} />
           </div>
-          <p className="mt-1 text-slate-400">{call.poolName ?? "Unnamed pool"}</p>
-          <p className="mt-1 text-xs text-slate-500">Graded {formatWhen(call.scannedAt)} · memo {call.memoSource}</p>
+          <p className="font-display mt-1 text-sm">{call.poolName ?? "Unnamed pool"}</p>
+          <p className="mt-1 text-xs text-faint">
+            Graded <TimeLabel iso={call.scannedAt} now={Date.now()} /> · memo {call.memoSource}
+          </p>
         </div>
         <div className="text-left sm:text-right">
-          <p className="text-4xl font-semibold tabular-nums">{formatScore(call.score)}</p>
-          <p className="text-xs text-slate-500">score out of 100</p>
+          <p className={`metric text-4xl font-semibold ${scoreClass(call.score)}`}>{formatScore(call.score)}</p>
+          <p className="text-xs text-faint">score out of 100</p>
         </div>
       </div>
 
-      <div className={`mt-4 inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-full px-3 py-1.5 text-xs ring-1 ${clean ? "bg-emerald-400/10 text-emerald-100 ring-emerald-300/30" : "bg-amber-400/10 text-amber-100 ring-amber-300/30"}`}>
+      <div className={`mt-4 inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-full px-3 py-1.5 text-xs ring-1 ${clean ? "bg-sage/10 text-sage ring-sage/30" : "bg-honey/10 text-honey ring-honey/35"}`}>
         <span className="font-semibold">Grounded</span>
         <span>{verification.verified}/{verification.claims} claims verified</span>
         <span>{verification.dropped} dropped</span>
@@ -83,18 +87,18 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
         <Stat label="Pool age" value={formatAge(created, Date.now())} />
       </dl>
 
-      <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">CoinGecko vs Jupiter</h2>
+      <section className="panel mt-6 p-4 sm:p-5">
+        <h2 className="kicker">CoinGecko vs Jupiter</h2>
         <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Stat label="CoinGecko at scan" value={formatUsd(priceCheck.coingeckoPriceUsd)} />
           <Stat label="Jupiter" value={priceCheck.jupiterPriceUsd ? formatUsd(priceCheck.jupiterPriceUsd) : "—"} />
           <Stat label="Divergence" value={formatDivergence(priceCheck.divergencePct)} />
         </dl>
         {priceCheck.flagged ? (
-          <p className="mt-3 text-sm text-amber-100">Caution reason on new scans: CoinGecko and Jupiter prices diverge.</p>
+          <p className="mt-3 text-sm text-honey">Caution reason on new scans: CoinGecko and Jupiter prices diverge.</p>
         ) : null}
-        <p className="mt-2 text-sm text-slate-400">{priceCheck.note}</p>
-        <p className="mt-2 font-mono text-xs text-slate-500">
+        <p className="mt-2 text-sm text-muted">{priceCheck.note}</p>
+        <p className="mt-2 font-mono text-xs text-faint">
           Raw CoinGecko price {priceCheck.coingeckoPriceUsd ?? "—"}
           {priceCheck.jupiterPriceUsd ? ` · raw Jupiter price ${priceCheck.jupiterPriceUsd}` : ""}
           {priceCheck.fetchedAt ? ` · ${priceCheck.fetchedAt}` : ""}
@@ -102,26 +106,28 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
       </section>
 
       <section className="mt-8">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Memo</h2>
-        <p className="mt-2 whitespace-pre-wrap text-base leading-relaxed text-slate-100">{call.memoText}</p>
+        <h2 className="kicker">Memo</h2>
+        <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-body">
+          <DisplayText text={call.memoText} now={Date.now()} />
+        </p>
       </section>
 
       <section className="mt-8">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Reasons</h2>
+          <h2 className="kicker">Reasons</h2>
           <ReceiptsDrawer receipts={receiptsFor(call, records)} />
         </div>
         <ul className="mt-3 space-y-2">
           {reasons.map((reason, index) => (
-            <li key={`${reason.code}-${index}`} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3">
+            <li key={`${reason.code}-${index}`} className="panel px-3 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Level level={reason.level} />
-                <p className="text-sm text-slate-100">{reason.message}</p>
+                <p className="text-sm text-cream">{reason.message}</p>
               </div>
               {reason.observed ? (
-                <p className="mt-1 font-mono text-xs text-slate-400">
+                <p className="mt-1 font-mono text-xs text-muted">
                   Raw value {reason.observed}
-                  {reason.jsonPath ? <span className="text-slate-600"> · {reason.jsonPath}</span> : null}
+                  {reason.jsonPath ? <span className="text-faint"> · {reason.jsonPath}</span> : null}
                 </p>
               ) : null}
             </li>
@@ -130,20 +136,20 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
       </section>
 
       <section className="mt-8">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Price path</h2>
-        <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+        <h2 className="kicker">Price path</h2>
+        <div className="panel mt-3 p-3 sm:p-4">
           <OhlcvChart points={candles} />
         </div>
       </section>
 
       <section className="mt-8">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Top holders</h2>
+        <h2 className="kicker">Top holders</h2>
         {holders.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-400">No top-holder response in the ledger. That endpoint is Analyst-only and in beta.</p>
+          <p className="panel mt-3 px-4 py-6 text-sm text-muted">No top-holder response in the ledger. That endpoint is Analyst-only and in beta.</p>
         ) : (
-          <div className="mt-3 overflow-hidden rounded-2xl border border-white/10">
+          <div className="panel mt-3 overflow-hidden">
             <table className="w-full text-left text-sm">
-              <thead className="bg-white/5 text-xs text-slate-400">
+              <thead className="bg-surface-2 text-xs text-faint">
                 <tr>
                   <th className="px-3 py-2 font-medium">Rank</th>
                   <th className="px-3 py-2 font-medium">Label</th>
@@ -152,15 +158,15 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
               </thead>
               <tbody>
                 {holders.map((holder) => (
-                  <tr key={holder.rank} className="border-t border-white/10">
-                    <td className="px-3 py-2 tabular-nums">{holder.rank}</td>
+                  <tr key={holder.rank} className="border-t border-line">
+                    <td className="metric px-3 py-2">{holder.rank}</td>
                     <td className="px-3 py-2">{holder.label}</td>
-                    <td className="px-3 py-2 tabular-nums">{formatPercent(holder.percentage)}</td>
+                    <td className="metric px-3 py-2">{formatPercent(holder.percentage)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="border-t border-white/10 px-3 py-2 text-xs text-slate-500">
+            <p className="border-t border-line px-3 py-2 text-xs text-faint">
               Holder data is in beta. Shares include pool and exchange wallets. GT score {formatGt(score)}.
             </p>
           </div>
@@ -168,9 +174,9 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
       </section>
 
       <section className="mt-8">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Grades</h2>
+        <h2 className="kicker">Grades</h2>
         {board.grades.filter((grade) => grade.callId === call.id).length === 0 ? (
-          <p className="mt-2 text-sm text-slate-400">Not graded yet. Checks are due at 1 hour, 6 hours, and 24 hours.</p>
+          <p className="panel mt-3 px-4 py-6 text-sm text-muted">Not graded yet. Checks are due at 1 hour, 6 hours, and 24 hours.</p>
         ) : (
           <ul className="mt-3 space-y-2">
             {board.grades
@@ -178,18 +184,20 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
               .map((grade) => {
                 const evidence = grade.evidenceId ? board.evidenceById.get(grade.evidenceId) : undefined;
                 return (
-                  <li key={grade.horizon} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3 text-sm">
-                    <p className="font-medium">
+                  <li key={grade.horizon} className="panel px-3 py-3 text-sm">
+                    <p className="font-medium text-cream">
                       {grade.horizon} · {grade.outcome}
                     </p>
-                    <p className="mt-1 text-slate-300">
-                      Price {formatPctChange(grade.pctChangePrice)} · liquidity {formatPctChange(grade.pctChangeLiquidity)}
+                    <p className="mt-1 text-body">
+                      Price <span className="metric">{formatPctChange(grade.pctChangePrice)}</span> · liquidity{" "}
+                      <span className="metric">{formatPctChange(grade.pctChangeLiquidity)}</span>
                     </p>
-                    <p className="mt-1 font-mono text-xs text-slate-500">
-                      Raw price {grade.priceUsd ?? "—"} · raw liquidity {grade.reserveInUsd ?? "—"} · {formatWhen(grade.gradedAt)}
+                    <p className="mt-1 font-mono text-xs text-faint">
+                      Raw price {grade.priceUsd ?? "—"} · raw liquidity {grade.reserveInUsd ?? "—"} ·{" "}
+                      <TimeLabel iso={grade.gradedAt} now={Date.now()} />
                     </p>
                     {evidence ? (
-                      <p className="mt-1 font-mono text-xs text-slate-500">
+                      <p className="mt-1 font-mono text-xs text-faint">
                         {evidence.endpoint} · {evidence.fetchedAt}
                       </p>
                     ) : null}
@@ -201,10 +209,10 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
       </section>
 
       <div className="mt-8 flex flex-wrap gap-3 text-sm">
-        <a className="rounded-full bg-white/10 px-4 py-2 hover:bg-white/15" href={geckoTerminalPoolUrl(call.poolAddress)} target="_blank" rel="noreferrer">
+        <a className="btn btn-secondary" href={geckoTerminalPoolUrl(call.poolAddress)} target="_blank" rel="noreferrer">
           Pool on GeckoTerminal
         </a>
-        <a className="rounded-full bg-white/10 px-4 py-2 hover:bg-white/15" href={solscanTokenUrl(call.baseTokenAddress)} target="_blank" rel="noreferrer">
+        <a className="btn btn-secondary" href={solscanTokenUrl(call.baseTokenAddress)} target="_blank" rel="noreferrer">
           Token on Solscan
         </a>
       </div>
@@ -217,9 +225,9 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3">
-      <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className="mt-1 text-lg font-medium tabular-nums">{value}</dd>
+    <div className="panel px-3 py-3">
+      <dt className="text-xs text-faint">{label}</dt>
+      <dd className="metric mt-1 text-lg font-medium text-cream">{value}</dd>
     </div>
   );
 }
@@ -227,9 +235,9 @@ function Stat({ label, value }: { label: string; value: string }) {
 function Level({ level }: { level: string }) {
   const tone =
     level === "avoid"
-      ? "text-rose-200 bg-rose-500/15"
+      ? "bg-avoid/15 text-avoid"
       : level === "caution"
-        ? "text-amber-100 bg-amber-400/15"
-        : "text-slate-300 bg-white/10";
+        ? "bg-honey/15 text-honey"
+        : "bg-surface-2 text-muted";
   return <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${tone}`}>{level}</span>;
 }
