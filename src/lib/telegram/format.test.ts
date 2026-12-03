@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { StoredCall } from "../ledger/ledger.js";
 import type { StoredGrade } from "../grade/types.js";
-import { formatAbout, formatCallLookup, formatLatest, formatTrack, parseCommand, summarizeGrades } from "./format.js";
+import { formatAbout, formatCallLookup, formatCallPush, formatLatest, formatTrack, formatUsage, parseCommand, summarizeGrades } from "./format.js";
 
 function call(overrides: Partial<StoredCall> = {}): StoredCall {
   return {
@@ -34,6 +34,9 @@ function call(overrides: Partial<StoredCall> = {}): StoredCall {
 describe("parseCommand", () => {
   it("reads a command, a bot suffix, and the argument", () => {
     expect(parseCommand("/call@TailSentinelBot BONO")).toEqual({ name: "call", arg: "BONO" });
+    expect(parseCommand("/latest@TailSentinelBot")).toEqual({ name: "latest", arg: "" });
+    expect(parseCommand("/start@TailSentinelBot")).toEqual({ name: "start", arg: "" });
+    expect(parseCommand("/help")).toEqual({ name: "help", arg: "" });
     expect(parseCommand("/track")).toEqual({ name: "track", arg: "" });
     expect(parseCommand("hello")).toBeNull();
   });
@@ -41,11 +44,13 @@ describe("parseCommand", () => {
 
 describe("telegram text", () => {
   it("formats the latest calls and an empty ledger", () => {
-    expect(formatLatest([])).toBe("No calls in the ledger yet.");
+    expect(formatLatest([])).toContain("No calls in the ledger yet.");
     const text = formatLatest([call()]);
     expect(text).toContain("BONO · Caution · score 75");
     expect(text).toContain("$12.5K");
-    expect(text).toContain("Not financial advice");
+    expect(text).toContain("https://tail-sentinel.vercel.app/call/call-1");
+    expect(text.endsWith("Not financial advice. Tail Sentinel never trades.\nData by CoinGecko API")).toBe(true);
+    expect(formatLatest([]).endsWith("Data by CoinGecko API")).toBe(true);
   });
 
   it("looks up a symbol and says when nothing matches", () => {
@@ -80,9 +85,20 @@ describe("telegram text", () => {
 
   it("keeps the about text free of trade instructions", () => {
     const text = formatAbout();
+    expect(text).toContain("autonomous Solana new-pool scout");
+    expect(text).toContain("Watch, Caution, or Avoid");
     expect(text).toContain("/latest");
+    expect(text).toContain("/help");
+    expect(text).toContain("https://tail-sentinel.vercel.app");
     expect(text).toContain("never trades");
-    expect(text).toContain("Data by CoinGecko API");
+    expect(text.endsWith("Not financial advice. Tail Sentinel never trades.\nData by CoinGecko API")).toBe(true);
+  });
+
+  it("ends the channel push, track record, lookup, and usage replies with the attribution", () => {
+    for (const text of [formatCallPush(call()), formatTrack([{ label: "All", correct: 1, incorrect: 0, unavailable: 0 }]), formatCallLookup([call()]), formatUsage(), formatUsage(true)]) {
+      expect(text.endsWith("Not financial advice. Tail Sentinel never trades.\nData by CoinGecko API")).toBe(true);
+    }
+    expect(formatCallPush(call())).toContain("https://tail-sentinel.vercel.app/call/call-1");
   });
 });
 

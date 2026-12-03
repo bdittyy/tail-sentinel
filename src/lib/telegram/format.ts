@@ -9,25 +9,37 @@ export interface HitSummary {
   unavailable: number;
 }
 
+export const SITE_URL = "https://tail-sentinel.vercel.app";
+
+const FOOTER = "Not financial advice. Tail Sentinel never trades.\nData by CoinGecko API";
+
+export function callPageUrl(id: string): string {
+  return `${SITE_URL}/call/${id}`;
+}
+
+function withFooter(text: string): string {
+  return `${text}\n${FOOTER}`;
+}
+
 export function parseCommand(text: string): { name: string; arg: string } | null {
-  const match = text.trim().match(/^\/([A-Za-z0-9_]+)(?:@\w+)?(?:\s+([\s\S]+))?$/);
+  const match = text.trim().match(/^\/([A-Za-z0-9_]+)(?:@[A-Za-z0-9_]+)?(?:\s+([\s\S]+))?$/);
   if (!match) return null;
   return { name: match[1]!.toLowerCase(), arg: (match[2] ?? "").trim() };
 }
 
 export function formatLatest(calls: StoredCall[]): string {
   const latest = calls.slice(0, 5);
-  if (latest.length === 0) return "No calls in the ledger yet.";
+  if (latest.length === 0) return withFooter("No calls in the ledger yet.");
   const lines = latest.map((call) => {
     const name = call.baseTokenSymbol ?? call.poolName ?? "Unknown";
-    return `${name} · ${call.verdict} · score ${call.score} · liquidity ${formatUsd(call.reserveInUsd)}`;
+    return `${name} · ${call.verdict} · score ${call.score} · liquidity ${formatUsd(call.reserveInUsd)}\n${callPageUrl(call.id)}`;
   });
-  return ["Latest calls", ...lines, "Not financial advice. Tail Sentinel never trades."].join("\n");
+  return withFooter(["Latest calls", ...lines].join("\n"));
 }
 
 export function formatCallLookup(matches: StoredCall[]): string {
-  if (matches.length === 0) return "No call matched that symbol or address.";
-  return matches
+  if (matches.length === 0) return withFooter("No call matched that symbol or address.");
+  const body = matches
     .slice(0, 3)
     .map((call) => {
       const name = call.baseTokenSymbol ?? "Unknown";
@@ -35,41 +47,55 @@ export function formatCallLookup(matches: StoredCall[]): string {
         `${name} · ${call.verdict} · score ${call.score}`,
         call.poolName ?? "Unnamed pool",
         `Liquidity ${formatUsd(call.reserveInUsd)} · 24h volume ${formatUsd(call.volumeH24Usd)}`,
+        callPageUrl(call.id),
         call.memoText.replace(/\s+/g, " ").slice(0, 280),
       ].join("\n");
     })
     .join("\n\n");
+  return withFooter(body);
 }
 
 export function formatTrack(rows: HitSummary[]): string {
   if (rows.every((row) => row.correct + row.incorrect + row.unavailable === 0)) {
-    return "No calls have been graded yet. Grades appear after 1 hour, 6 hours, and 24 hours.";
+    return withFooter("No calls have been graded yet. Grades appear after 1 hour, 6 hours, and 24 hours.");
   }
   const lines = rows.map((row) => {
     const judged = row.correct + row.incorrect;
     const rate = judged === 0 ? "not enough judged grades" : `${row.correct}/${judged} correct`;
     return `${row.label}: ${rate} (${row.unavailable} unavailable)`;
   });
-  return ["Track record", ...lines, "Not financial advice. Tail Sentinel never trades."].join("\n");
+  return withFooter(["Track record", ...lines].join("\n"));
 }
 
+/** Welcome for /start, /help, and /about. */
 export function formatAbout(): string {
-  return [
-    "Tail Sentinel screens new Solana pools with CoinGecko onchain data.",
-    "Verdicts are only Watch, Caution, or Avoid. It never trades.",
-    "Commands: /latest, /call <symbol or address>, /track, /about.",
-    "Data by CoinGecko API. Not financial advice.",
-  ].join("\n");
+  return withFooter(
+    [
+      "Tail Sentinel is an autonomous Solana new-pool scout.",
+      "Verdicts are only Watch, Caution, or Avoid. It never trades.",
+      "Commands: /latest, /call <symbol or address>, /track, /about, /help.",
+      SITE_URL,
+    ].join("\n"),
+  );
+}
+
+export function formatUsage(unknown = false): string {
+  const lead = unknown
+    ? "Unknown command. Send /latest, /call <symbol or address>, /track, or /about."
+    : "Send /latest, /call <symbol or address>, /track, or /about.";
+  return withFooter(lead);
 }
 
 export function formatCallPush(call: StoredCall): string {
   const name = call.baseTokenSymbol ?? "Unknown";
-  return [
-    `New call: ${name} · ${call.verdict} · score ${call.score}`,
-    call.poolName ?? "Unnamed pool",
-    `Liquidity ${formatUsd(call.reserveInUsd)}`,
-    "Not financial advice. Tail Sentinel never trades.",
-  ].join("\n");
+  return withFooter(
+    [
+      `New call: ${name} · ${call.verdict} · score ${call.score}`,
+      call.poolName ?? "Unnamed pool",
+      `Liquidity ${formatUsd(call.reserveInUsd)}`,
+      callPageUrl(call.id),
+    ].join("\n"),
+  );
 }
 
 export function findCalls(calls: StoredCall[], query: string): StoredCall[] {
