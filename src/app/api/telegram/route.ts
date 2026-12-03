@@ -1,6 +1,6 @@
 import { loadBoard } from "../../../lib/dashboard/load";
 import { sendTelegramMessage } from "../../../lib/telegram/send";
-import { findCalls, formatAbout, formatCallLookup, formatLatest, formatTrack, parseCommand, summarizeGrades } from "../../../lib/telegram/format";
+import { findCalls, formatAbout, formatCallLookup, formatLatest, formatTrack, formatUsage, parseCommand, summarizeGrades } from "../../../lib/telegram/format";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +27,8 @@ export async function POST(request: Request): Promise<Response> {
 
 async function replyTo(text: string): Promise<string> {
   const command = parseCommand(text);
-  if (!command) return "Send /latest, /call <symbol or address>, /track, or /about.";
-  if (command.name === "about") return formatAbout();
+  if (!command) return formatUsage();
+  if (command.name === "start" || command.name === "help" || command.name === "about") return formatAbout();
   const board = await loadBoard();
   if (command.name === "latest") return formatLatest(board.calls);
   if (command.name === "call") return formatCallLookup(findCalls(board.calls, command.arg));
@@ -36,5 +36,5 @@ async function replyTo(text: string): Promise<string> {
     const verdicts = new Map(board.calls.map((call) => [call.id, call.verdict]));
     return formatTrack(summarizeGrades(board.grades, verdicts));
   }
-  return "Unknown command. Send /latest, /call <symbol or address>, /track, or /about.";
+  return formatUsage(true);
 }
