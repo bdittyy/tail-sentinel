@@ -18,8 +18,12 @@ name: Scan
 
 on:
   schedule:
-    # Every 15 minutes. Widen this to */30 if GitHub warns about Actions minutes.
-    - cron: "*/15 * * * *"
+    # Every 15 minutes, offset from :00/:15/:30/:45.
+    # Those minutes are when GitHub's scheduler is busiest, and it drops
+    # ticks instead of queueing them. The previous */15 expression was valid
+    # and this workflow is active on main; GitHub had still delivered no
+    # schedule event in the first hours after the repo was created.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
     inputs:
       max_candidates:
