@@ -5,7 +5,7 @@ import { OhlcvChart } from "../../../components/chart";
 import { Attribution, VerdictBadge } from "../../../components/chrome";
 import { ReceiptsDrawer } from "../../../components/receipts";
 import { DisplayText, TimeLabel } from "../../../components/display-text";
-import { scoreClass } from "../../../lib/dashboard/display";
+import { scoreClass, verdictAccentClass } from "../../../lib/dashboard/display";
 import { formatAge, formatGt, formatPctChange, formatPercent, formatScore, formatUsd } from "../../../lib/dashboard/format";
 import { formatDivergence } from "../../../lib/jupiter/divergence";
 import { loadJupiterComparison } from "../../../lib/jupiter/price";
@@ -53,7 +53,7 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
         <span>{call.baseTokenSymbol ?? "Token"}</span>
       </p>
 
-      <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className={`title-glow mt-3 flex flex-col gap-4 border-l-[3px] pl-4 sm:flex-row sm:items-start sm:justify-between ${verdictAccentClass(call.verdict)}`}>
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-3xl font-semibold tracking-tight text-cream sm:text-4xl">{call.baseTokenSymbol ?? "Unknown token"}</h1>

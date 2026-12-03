@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Attribution, VerdictBadge } from "../components/chrome";
 import { DisplayText, TimeLabel } from "../components/display-text";
 import { formatAge, formatScore, formatUsd } from "../lib/dashboard/format";
-import { scoreClass } from "../lib/dashboard/display";
+import { scoreClass, verdictAccentClass } from "../lib/dashboard/display";
 import { loadBoard } from "../lib/dashboard/load";
 import { evidenceFor, memoPreview, poolCreatedAt } from "../lib/dashboard/present";
 import { emptyVerdictMessage } from "../lib/dashboard/snapshot";
@@ -20,7 +20,7 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
 
   return (
     <div>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="title-glow flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight text-cream sm:text-4xl">New Solana pools</h1>
           <p className="mt-2 text-sm text-body">
@@ -59,7 +59,7 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
               <li key={call.id}>
                 <Link
                   href={`/call/${call.id}`}
-                  className="panel block p-4 transition duration-200 hover:border-honey/40 hover:bg-surface-2 sm:p-5"
+                  className={`panel block border-l-[3px] p-4 transition duration-200 hover:bg-surface-2 sm:p-5 ${verdictAccentClass(call.verdict)}`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>

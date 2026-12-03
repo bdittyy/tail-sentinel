@@ -39,6 +39,27 @@ h3,
   color: var(--color-cream);
 }
 
+.title-glow {
+  position: relative;
+}
+
+.title-glow::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  left: -1.5rem;
+  top: -2.25rem;
+  width: 22rem;
+  height: 11rem;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(232, 168, 92, 0.16), transparent 68%);
+}
+
+.title-glow > * {
+  position: relative;
+  z-index: 1;
+}
+
 .metric {
   font-family: var(--font-jetbrains), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;

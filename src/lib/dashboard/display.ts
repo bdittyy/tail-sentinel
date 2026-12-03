@@ -23,6 +23,12 @@ export function scoreClass(score: number): string {
   return "text-honey";
 }
 
+export function verdictAccentClass(verdict: string): string {
+  if (verdict === "Watch") return "border-l-sage";
+  if (verdict === "Avoid") return "border-l-avoid";
+  return "border-l-honey";
+}
+
 export interface RelativeTime {
   label: string;
   title: string;
@@ -66,7 +72,7 @@ export function displayParts(text: string, nowMs: number): DisplayPart[] {
     if (iso) {
       const when = relativeTime(iso, nowMs);
       if (!when) parts.push({ kind: "text", value: match[0] });
-      else parts.push({ kind: "time", label: prefix.trim() ? `, ${when.label}` : when.label, title: when.title, iso: when.iso });
+      else parts.push({ kind: "time", label: timeLabel(parts, prefix, when.label), title: when.title, iso: when.iso });
     } else if (decimal) {
       parts.push({ kind: "number", label: roundLongDecimal(decimal), raw: decimal });
     }
@@ -74,6 +80,23 @@ export function displayParts(text: string, nowMs: number): DisplayPart[] {
   }
   if (cursor < text.length) parts.push({ kind: "text", value: text.slice(cursor) });
   return parts;
+}
+
+/**
+ * Drop a preceding "on" or "at", and a comma left in front of it.
+ * "created very recently on {time}" becomes "created very recently (21h ago)".
+ * "created at {time}" becomes "created 21h ago".
+ */
+function timeLabel(parts: DisplayPart[], prefix: string, label: string): string {
+  const preposition = prefix.trim();
+  if (preposition !== "on" && preposition !== "at") return label;
+  const previous = parts[parts.length - 1];
+  if (previous?.kind === "text") {
+    previous.value = previous.value.replace(/,?\s*$/, "");
+  }
+  const stem = previous?.kind === "text" ? previous.value.trimEnd() : "";
+  if (/recently$/i.test(stem)) return ` (${label})`;
+  return ` ${label}`;
 }
 
 export function roundLongDecimal(raw: string): string {
